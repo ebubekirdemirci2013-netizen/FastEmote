@@ -1,12 +1,13 @@
 --[[
-	Emote Menu  (LocalScript fuer Executor, z. B. Delta auf dem iPad)
+	Emote & Dance Menu  (LocalScript fuer Executor, z. B. Delta auf dem iPad)
 
-	- Modernes Menue mit 6 schnellen Emotes
+	- Modernes Menue mit drei Reitern: Emotes, Taenze, Spezial
+	- Gemuetliches Tempo (einstellbar: 0.5x, 1x, 1.5x)
+	- Spezial: "Umfallen" - du faellst nach hinten um und bleibst liegen
+	  (Laufen oder Springen laesst dich wieder aufstehen)
 	- Unterstuetzt R6 und R15 automatisch
-	- Touch-freundlich: grosse Buttons, Menue mit dem Finger verschiebbar,
-	  einklappbar ueber den runden Button
-	- 3 Geschwindigkeitsstufen
-	- Keine Animation-IDs: die Bewegung wird ueber die Schultergelenke berechnet
+	- Touch-freundlich: grosse Buttons, mit dem Finger verschiebbar, einklappbar
+	- Keine Animation-IDs: alle Bewegungen werden ueber die Gelenke berechnet
 	- Nur auf deinem eigenen Bildschirm sichtbar
 ]]
 
@@ -32,131 +33,238 @@ local function track(connection)
 end
 
 ---------------------------------------------------------------------
--- Emotes
--- Jede Funktion bekommt die Zeit t (Sekunden) und liefert Drehungen
--- im Koerper-Raum fuer den rechten (R) und linken (L) Arm.
---   CFrame.Angles(x, 0, 0) mit positivem x  -> Arm nach vorne/oben
---   CFrame.Angles(0, 0, z) mit positivem z  -> rechter Arm zur Seite
---   CFrame.Angles(0, 0, z) mit negativem z  -> linker Arm zur Seite
+-- Bewegungen
+-- Jede pose-Funktion bekommt die Zeit t (Sekunden) und liefert Drehungen
+-- im Koerper-Raum:
+--   R / L  = rechter / linker Arm (Drehpunkt: Schulter)
+--   Neck   = Kopf (Drehpunkt: Hals)
+--   Root   = ganzer Koerper (Drehpunkt: Koerpermitte)
+-- Richtungen:
+--   CFrame.Angles(x, 0, 0), x positiv -> Arm nach vorne/oben
+--   CFrame.Angles(0, 0, z), z positiv -> rechter Arm zur Seite
+--   CFrame.Angles(0, 0, z), z negativ -> linker Arm zur Seite
 ---------------------------------------------------------------------
 local rad = math.rad
 local sin = math.sin
+local abs = math.abs
 local TAU = math.pi * 2
 
+local function A(x, y, z)
+	return CFrame.Angles(x or 0, y or 0, z or 0)
+end
+
+local function wave01(t, hz, offset)
+	return (sin(t * hz * TAU + (offset or 0)) + 1) / 2
+end
+
+local function lerp(a, b, k)
+	return a + (b - a) * k
+end
+
 local EMOTES = {
+	-------------------------------------------------------------- Emotes
 	{
-		name = "Turbo-Winken",
-		icon = "👋",
+		category = 1, name = "Winken", icon = "👋",
 		pose = function(t)
-			local wave = sin(t * 4 * TAU)
-			return { R = CFrame.Angles(0, 0, rad(155) + wave * rad(25)) }
+			return { R = A(0, 0, rad(155) + sin(t * 2 * TAU) * rad(25)) }
 		end,
 	},
 	{
-		name = "Boxen",
-		icon = "🥊",
+		category = 1, name = "Boxen", icon = "🥊",
 		pose = function(t)
-			local r = sin(t * 3 * TAU)
-			local l = sin(t * 3 * TAU + math.pi)
 			return {
-				R = CFrame.Angles(rad(70) + r * rad(25), 0, 0),
-				L = CFrame.Angles(rad(70) + l * rad(25), 0, 0),
+				R = A(rad(70) + sin(t * 1.5 * TAU) * rad(25)),
+				L = A(rad(70) + sin(t * 1.5 * TAU + math.pi) * rad(25)),
 			}
 		end,
 	},
 	{
-		name = "Klatschen",
-		icon = "👏",
+		category = 1, name = "Klatschen", icon = "👏",
 		pose = function(t)
-			local inward = rad(18) + sin(t * 4 * TAU) * rad(18)
+			local inward = rad(18) + sin(t * 2 * TAU) * rad(18)
 			return {
-				R = CFrame.Angles(0, inward, 0) * CFrame.Angles(rad(80), 0, 0),
-				L = CFrame.Angles(0, -inward, 0) * CFrame.Angles(rad(80), 0, 0),
+				R = A(0, inward, 0) * A(rad(80)),
+				L = A(0, -inward, 0) * A(rad(80)),
 			}
 		end,
 	},
 	{
-		name = "Trommeln",
-		icon = "🥁",
+		category = 1, name = "Trommeln", icon = "🥁",
 		pose = function(t)
-			local r = sin(t * 5 * TAU)
-			local l = sin(t * 5 * TAU + math.pi)
 			return {
-				R = CFrame.Angles(rad(50) + r * rad(25), 0, 0),
-				L = CFrame.Angles(rad(50) + l * rad(25), 0, 0),
+				R = A(rad(50) + sin(t * 2.5 * TAU) * rad(25)),
+				L = A(rad(50) + sin(t * 2.5 * TAU + math.pi) * rad(25)),
 			}
 		end,
 	},
 	{
-		name = "Jubeln",
-		icon = "🙌",
+		category = 1, name = "Jubeln", icon = "🙌",
 		pose = function(t)
-			local pump = sin(t * 3 * TAU) * rad(20)
+			local pump = sin(t * 1.5 * TAU) * rad(20)
 			return {
-				R = CFrame.Angles(0, 0, rad(150) + pump),
-				L = CFrame.Angles(0, 0, -(rad(150) + pump)),
+				R = A(0, 0, rad(150) + pump),
+				L = A(0, 0, -(rad(150) + pump)),
 			}
 		end,
 	},
 	{
-		name = "Windmuehle",
-		icon = "🌀",
+		category = 1, name = "Windmuehle", icon = "🌀",
 		pose = function(t)
-			return { R = CFrame.Angles(t * 2 * TAU, 0, 0) }
+			return { R = A(t * 1 * TAU) }
+		end,
+	},
+
+	-------------------------------------------------------------- Taenze
+	{
+		category = 2, name = "Hueft-Swing", icon = "💃",
+		pose = function(t)
+			local s = sin(t * 1 * TAU)
+			return {
+				Root = CFrame.new(s * 0.25, 0, 0) * A(0, 0, s * rad(8)),
+				R = A(0, 0, rad(55) + s * rad(20)),
+				L = A(0, 0, -(rad(55) - s * rad(20))),
+				Neck = A(0, 0, -s * rad(8)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Disco", icon = "🕺",
+		pose = function(t)
+			local k = wave01(t, 0.8)
+			return {
+				Root = CFrame.new(0, abs(sin(t * 1.6 * TAU)) * 0.15, 0) * A(0, (k - 0.5) * rad(20), 0),
+				R = A(lerp(rad(35), 0, k), 0, lerp(rad(-20), rad(150), k)),
+				L = A(0, 0, rad(-25)),
+				Neck = A(0, (k - 0.5) * rad(30), 0),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Roboter", icon = "🤖",
+		pose = function(t)
+			local step = math.floor(t * 1.5) % 4
+			local poses = {
+				[0] = { R = A(rad(90)), L = A(0), twist = rad(15) },
+				[1] = { R = A(0), L = A(rad(90)), twist = rad(-15) },
+				[2] = { R = A(0, 0, rad(90)), L = A(0, 0, rad(-90)), twist = 0 },
+				[3] = { R = A(rad(170)), L = A(rad(170)), twist = 0 },
+			}
+			local p = poses[step]
+			return {
+				Root = A(0, p.twist, 0),
+				R = p.R,
+				L = p.L,
+				Neck = A(0, -p.twist, 0),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Hampelmann", icon = "⭐",
+		pose = function(t)
+			local k = wave01(t, 1)
+			return {
+				Root = CFrame.new(0, k * 0.35, 0),
+				R = A(0, 0, rad(10) + k * rad(150)),
+				L = A(0, 0, -(rad(10) + k * rad(150))),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Schwimmer", icon = "🏊",
+		pose = function(t)
+			return {
+				Root = A(rad(-12)),
+				R = A(t * 0.8 * TAU),
+				L = A(t * 0.8 * TAU + math.pi),
+				Neck = A(0, sin(t * 0.8 * TAU) * rad(25), 0),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Luftgitarre", icon = "🎸",
+		pose = function(t)
+			return {
+				Neck = A(-(rad(5) + abs(sin(t * 1 * TAU)) * rad(25))),
+				L = A(0, rad(-30), 0) * A(rad(70)),
+				R = A(0, rad(30), 0) * A(rad(40) + sin(t * 2 * TAU) * rad(15)),
+				Root = A(rad(-5)),
+			}
+		end,
+	},
+
+	-------------------------------------------------------------- Spezial
+	{
+		category = 3, name = "Umfallen", icon = "💀",
+		standUpOnMove = true,
+		pose = function(t, ctx)
+			-- In 0.45 Sekunden nach hinten umkippen, dann liegen bleiben
+			local p = math.min(t / 0.45, 1)
+			local fall = p * p
+			local drop = ctx.rootHeight - 0.55
+			return {
+				Root = CFrame.new(0, -drop * fall, 0) * A(rad(90) * fall),
+				R = A(rad(20) * fall, 0, rad(95) * fall),
+				L = A(rad(20) * fall, 0, -rad(95) * fall),
+				Neck = A(0, rad(30) * fall, 0),
+			}
 		end,
 	},
 }
 
-local SPEEDS = { 1, 1.5, 2 }
-local SPEED_LABELS = { "1x", "1.5x", "2x" }
+local CATEGORIES = { "Emotes", "Tänze", "Spezial" }
+local SPEEDS = { 0.5, 1, 1.5 }
+local SPEED_LABELS = { "0.5x", "1x", "1.5x" }
+local JOINT_KEYS = { "R", "L", "Neck", "Root" }
 
 ---------------------------------------------------------------------
 -- Gelenke finden (R6 oder R15)
 ---------------------------------------------------------------------
+local function findMotor(character, partName, motorName)
+	local part = character:FindFirstChild(partName)
+	local motor = part and part:FindFirstChild(motorName)
+	if motor and motor:IsA("Motor6D") then
+		return motor
+	end
+	return nil
+end
+
 local function getJoints(character)
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not rootPart then
 		return nil
 	end
 
-	local joints = { extra = {} }
+	local joints = { humanoid = humanoid, armExtra = { R = {}, L = {} } }
 
 	if humanoid.RigType == Enum.HumanoidRigType.R15 then
-		local function motor(partName, motorName)
-			local part = character:FindFirstChild(partName)
-			local m = part and part:FindFirstChild(motorName)
-			if m and m:IsA("Motor6D") then
-				return m
-			end
-			return nil
-		end
-		joints.R = motor("RightUpperArm", "RightShoulder")
-		joints.L = motor("LeftUpperArm", "LeftShoulder")
+		joints.R = findMotor(character, "RightUpperArm", "RightShoulder")
+		joints.L = findMotor(character, "LeftUpperArm", "LeftShoulder")
+		joints.Neck = findMotor(character, "Head", "Neck")
+		joints.Root = findMotor(character, "LowerTorso", "Root")
 		-- Ellbogen und Handgelenke gerade halten, damit die Laufanimation
 		-- die Arme nicht verbiegt
-		local extraList = {
-			motor("RightLowerArm", "RightElbow"),
-			motor("RightHand", "RightWrist"),
-			motor("LeftLowerArm", "LeftElbow"),
-			motor("LeftHand", "LeftWrist"),
+		local extras = {
+			{ "R", "RightLowerArm", "RightElbow" },
+			{ "R", "RightHand", "RightWrist" },
+			{ "L", "LeftLowerArm", "LeftElbow" },
+			{ "L", "LeftHand", "LeftWrist" },
 		}
-		for i = 1, 4 do
-			if extraList[i] then
-				table.insert(joints.extra, extraList[i])
+		for _, info in ipairs(extras) do
+			local motor = findMotor(character, info[2], info[3])
+			if motor then
+				table.insert(joints.armExtra[info[1]], motor)
 			end
 		end
+		joints.rootHeight = humanoid.HipHeight + rootPart.Size.Y / 2
 	else
-		local torso = character:FindFirstChild("Torso")
-		if torso then
-			local r = torso:FindFirstChild("Right Shoulder")
-			local l = torso:FindFirstChild("Left Shoulder")
-			if r and r:IsA("Motor6D") then
-				joints.R = r
-			end
-			if l and l:IsA("Motor6D") then
-				joints.L = l
-			end
-		end
+		joints.R = findMotor(character, "Torso", "Right Shoulder")
+		joints.L = findMotor(character, "Torso", "Left Shoulder")
+		joints.Neck = findMotor(character, "Torso", "Neck")
+		joints.Root = findMotor(character, "HumanoidRootPart", "RootJoint")
+		local leg = character:FindFirstChild("Right Leg")
+		local legHeight = (leg and leg:IsA("BasePart")) and leg.Size.Y or 2
+		joints.rootHeight = rootPart.Size.Y / 2 + legHeight
 	end
 
 	if not joints.R and not joints.L then
@@ -165,12 +273,11 @@ local function getJoints(character)
 	return joints
 end
 
--- Drehung im Koerper-Raum auf ein Schultergelenk anwenden.
--- So funktioniert dieselbe Emote-Formel fuer R6 und R15.
-local function applyBodyRotation(originalC0, rotation)
+-- Drehung im Koerper-Raum um den Gelenkpunkt anwenden (Arme, Kopf).
+-- So funktioniert dieselbe Formel fuer R6 und R15.
+local function rotateAtJoint(originalC0, rotation)
 	local position = CFrame.new(originalC0.Position)
-	local orientation = position:Inverse() * originalC0
-	return position * rotation * orientation
+	return position * rotation * (position:Inverse() * originalC0)
 end
 
 ---------------------------------------------------------------------
@@ -180,10 +287,9 @@ local state = {
 	emoteIndex = nil,
 	speedIndex = 2,
 	elapsed = 0,
+	realTime = 0,
 	connection = nil,
 	saved = {},   -- [Motor6D] = originales C0
-	joints = nil,
-	character = nil,
 }
 
 local onStateChanged = function() end
@@ -200,8 +306,6 @@ local function stopEmote()
 		end
 	end
 	state.saved = {}
-	state.joints = nil
-	state.character = nil
 	state.emoteIndex = nil
 	onStateChanged()
 end
@@ -215,47 +319,66 @@ local function startEmote(index)
 	end
 	local joints = getJoints(character)
 	if not joints then
-		warn("[Emote Menu] Schultern nicht gefunden.")
+		warn("[Emote Menu] Gelenke nicht gefunden.")
 		return
 	end
 
-	state.joints = joints
-	state.character = character
+	for _, key in ipairs(JOINT_KEYS) do
+		if joints[key] then
+			state.saved[joints[key]] = joints[key].C0
+		end
+	end
+
 	state.emoteIndex = index
 	state.elapsed = 0
-	if joints.R then
-		state.saved[joints.R] = joints.R.C0
-	end
-	if joints.L then
-		state.saved[joints.L] = joints.L.C0
-	end
+	state.realTime = 0
 
 	local emote = EMOTES[index]
+	local ctx = { rootHeight = joints.rootHeight }
 
 	-- Stepped laeuft NACH dem Animator: Hier ueberschreiben wir die
-	-- Standard-Animation der Arme und drehen den Gelenk-Offset C0.
+	-- Standard-Animation der benutzten Gelenke und drehen deren C0.
 	state.connection = RunService.Stepped:Connect(function(_, deltaTime)
-		if player.Character ~= character then
+		if player.Character ~= character or joints.humanoid.Health <= 0 then
 			stopEmote()
 			return
 		end
-		state.elapsed = state.elapsed + deltaTime * SPEEDS[state.speedIndex]
-		local pose = emote.pose(state.elapsed)
 
-		for _, side in ipairs({ "R", "L" }) do
-			local motor = joints[side]
+		state.realTime = state.realTime + deltaTime
+		state.elapsed = state.elapsed + deltaTime * SPEEDS[state.speedIndex]
+
+		-- Beim Umfallen: Laufen oder Springen = wieder aufstehen
+		if emote.standUpOnMove and state.realTime > 0.6 then
+			if joints.humanoid.MoveDirection.Magnitude > 0.1 or joints.humanoid.Jump then
+				stopEmote()
+				return
+			end
+		end
+
+		local pose = emote.pose(state.elapsed, ctx)
+
+		for _, key in ipairs(JOINT_KEYS) do
+			local motor = joints[key]
 			if motor and motor.Parent then
-				motor.Transform = CFrame.new()
-				if pose[side] then
-					motor.C0 = applyBodyRotation(state.saved[motor], pose[side])
+				local rotation = pose[key]
+				if rotation then
+					motor.Transform = CFrame.new()
+					if key == "Root" then
+						motor.C0 = rotation * state.saved[motor]
+					else
+						motor.C0 = rotateAtJoint(state.saved[motor], rotation)
+					end
+					local extras = joints.armExtra[key]
+					if extras then
+						for _, extra in ipairs(extras) do
+							if extra.Parent then
+								extra.Transform = CFrame.new()
+							end
+						end
+					end
 				else
 					motor.C0 = state.saved[motor]
 				end
-			end
-		end
-		for _, motor in ipairs(joints.extra) do
-			if motor.Parent then
-				motor.Transform = CFrame.new()
 			end
 		end
 	end)
@@ -339,7 +462,7 @@ local main = create("Frame", {
 	Name = "Main",
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 24, 0.5, 0),
-	Size = UDim2.new(0, 300, 0, 368),
+	Size = UDim2.new(0, 310, 0, 414),
 	BackgroundColor3 = COLORS.background,
 	BorderSizePixel = 0,
 }, {
@@ -357,7 +480,7 @@ local titleBar = create("Frame", {
 titleBar.Parent = main
 
 local title = create("TextLabel", {
-	Text = "✨ Emote Menu",
+	Text = "✨ Emotes & Tänze",
 	Font = Enum.Font.GothamBold,
 	TextSize = 20,
 	TextColor3 = COLORS.text,
@@ -369,6 +492,7 @@ local title = create("TextLabel", {
 title.Parent = titleBar
 
 local closeButton = create("TextButton", {
+	Name = "Close",
 	Text = "–",
 	Font = Enum.Font.GothamBold,
 	TextSize = 22,
@@ -389,10 +513,24 @@ local divider = create("Frame", {
 }, { gradient() })
 divider.Parent = main
 
+-- Reiter (Emotes / Taenze / Spezial)
+local tabRow = create("Frame", {
+	BackgroundColor3 = COLORS.panel,
+	Position = UDim2.new(0, 14, 0, 64),
+	Size = UDim2.new(1, -28, 0, 36),
+}, {
+	corner(10),
+	create("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+tabRow.Parent = main
+
 -- Emote-Raster
 local grid = create("Frame", {
 	BackgroundTransparency = 1,
-	Position = UDim2.new(0, 14, 0, 66),
+	Position = UDim2.new(0, 14, 0, 112),
 	Size = UDim2.new(1, -28, 0, 204),
 }, {
 	create("UIGridLayout", {
@@ -403,7 +541,10 @@ local grid = create("Frame", {
 })
 grid.Parent = main
 
+local selectedCategory = 1
+local tabButtons = {}
 local emoteButtons = {}
+
 for index, emote in ipairs(EMOTES) do
 	local button = create("TextButton", {
 		Name = emote.name,
@@ -414,6 +555,7 @@ for index, emote in ipairs(EMOTES) do
 		TextColor3 = COLORS.text,
 		BackgroundColor3 = COLORS.button,
 		AutoButtonColor = false,
+		Visible = emote.category == selectedCategory,
 	}, { corner(12) })
 	local buttonStroke = stroke(COLORS.accent, 2, 1)
 	buttonStroke.Parent = button
@@ -429,7 +571,32 @@ for index, emote in ipairs(EMOTES) do
 	end))
 end
 
--- Geschwindigkeit
+for index, label in ipairs(CATEGORIES) do
+	local button = create("TextButton", {
+		Name = "Tab" .. index,
+		LayoutOrder = index,
+		Text = label,
+		Font = Enum.Font.GothamBold,
+		TextSize = 14,
+		TextColor3 = COLORS.text,
+		BackgroundColor3 = COLORS.accent,
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Size = UDim2.new(1 / #CATEGORIES, 0, 1, 0),
+	}, { corner(10) })
+	button.Parent = tabRow
+	tabButtons[index] = button
+
+	track(button.Activated:Connect(function()
+		selectedCategory = index
+		for emoteIndex, entry in ipairs(emoteButtons) do
+			entry.button.Visible = EMOTES[emoteIndex].category == selectedCategory
+		end
+		onStateChanged()
+	end))
+end
+
+-- Tempo
 local speedLabel = create("TextLabel", {
 	Text = "Tempo",
 	Font = Enum.Font.GothamSemibold,
@@ -437,14 +604,14 @@ local speedLabel = create("TextLabel", {
 	TextColor3 = COLORS.muted,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	BackgroundTransparency = 1,
-	Position = UDim2.new(0, 18, 0, 280),
+	Position = UDim2.new(0, 18, 0, 326),
 	Size = UDim2.new(0, 60, 0, 32),
 })
 speedLabel.Parent = main
 
 local speedRow = create("Frame", {
 	BackgroundColor3 = COLORS.panel,
-	Position = UDim2.new(0, 80, 0, 280),
+	Position = UDim2.new(0, 80, 0, 326),
 	Size = UDim2.new(1, -94, 0, 32),
 }, {
 	corner(10),
@@ -458,6 +625,7 @@ speedRow.Parent = main
 local speedButtons = {}
 for index, label in ipairs(SPEED_LABELS) do
 	local button = create("TextButton", {
+		Name = "Speed" .. index,
 		LayoutOrder = index,
 		Text = label,
 		Font = Enum.Font.GothamBold,
@@ -479,13 +647,14 @@ end
 
 -- Stopp-Button
 local stopButton = create("TextButton", {
+	Name = "Stop",
 	Text = "⏹  Stopp",
 	Font = Enum.Font.GothamBold,
 	TextSize = 16,
 	TextColor3 = COLORS.text,
 	BackgroundColor3 = COLORS.stop,
 	AutoButtonColor = false,
-	Position = UDim2.new(0, 14, 0, 322),
+	Position = UDim2.new(0, 14, 0, 368),
 	Size = UDim2.new(1, -28, 0, 36),
 }, { corner(12) })
 stopButton.Parent = main
@@ -493,6 +662,7 @@ track(stopButton.Activated:Connect(stopEmote))
 
 -- Runder Button zum Wieder-Oeffnen (wenn das Menue eingeklappt ist)
 local openButton = create("TextButton", {
+	Name = "Open",
 	Text = "✨",
 	Font = Enum.Font.GothamBold,
 	TextSize = 26,
@@ -519,12 +689,15 @@ track(openButton.Activated:Connect(function()
 	main.Visible = true
 end))
 
--- Anzeige aktualisieren (aktiver Emote, Tempo)
+-- Anzeige aktualisieren (aktiver Emote, Reiter, Tempo)
 onStateChanged = function()
 	for index, entry in ipairs(emoteButtons) do
 		local active = state.emoteIndex == index
 		tween(entry.button, { BackgroundColor3 = active and COLORS.accent or COLORS.button })
 		entry.stroke.Transparency = active and 0 or 1
+	end
+	for index, button in ipairs(tabButtons) do
+		tween(button, { BackgroundTransparency = (selectedCategory == index) and 0 or 1 })
 	end
 	for index, button in ipairs(speedButtons) do
 		tween(button, { BackgroundTransparency = (state.speedIndex == index) and 0 or 1 })
