@@ -1,112 +1,227 @@
+--[[
+	Fast Emote  (LocalScript fuer Executor, z. B. Delta auf dem iPad)
+
+	- Erstellt ein lokales Tool "Fast Emote" im Backpack
+	- Unterstuetzt R6 und R15 automatisch
+	- Ausgeruestet: rechter Arm schwingt schnell auf und ab
+	- Abgelegt: Bewegung stoppt sofort, der Arm geht in die Normalhaltung zurueck
+	- Touch: Tool in der Hotbar antippen zum Ausruesten/Ablegen,
+	  Tippen auf den Bildschirm waehrend das Tool ausgeruestet ist
+	  wechselt die Geschwindigkeit
+	- Keine Animation-IDs: die Bewegung wird ueber das Schultergelenk berechnet
+
+	Hinweis: Die Bewegung ist nur auf deinem eigenen Bildschirm sichtbar.
+]]
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
 
 local player = Players.LocalPlayer
-local backpack = player:WaitForChild("Backpack")
 
-local tool = Instance.new("Tool")
-tool.Name = "Fast Emote"
-tool.ToolTip = "Click to play / stop"
-tool.RequiresHandle = false
-tool.CanBeDropped = false
-tool.Parent = backpack
+local TOOL_NAME = "Fast Emote"
 
-local active = false
-local equipped = false
-local connection
-local motors = {}
-local originals = {}
-local elapsed = 0
+-- Schwuenge pro Sekunde; Tippen wechselt die Stufe
+local SPEEDS = { 3, 5, 8 }
+-- Der Arm pendelt zwischen 20 und 160 Grad (nach vorne bzw. ueber den Kopf)
+local BASE_ANGLE = math.rad(90)
+local AMPLITUDE = math.rad(70)
 
-local function findShoulder(character)
-    local result = {}
-
-    for _, obj in ipairs(character:GetDescendants()) do
-        if obj:IsA("Motor6D") then
-            local name = obj.Name:lower()
-
-            if name == "rightshoulder"
-                or name == "right shoulder" then
-                table.insert(result, obj)
-            end
-        end
-    end
-
-    return result
+---------------------------------------------------------------------
+-- Alte Version aufraeumen, falls das Script mehrfach ausgefuehrt wird
+---------------------------------------------------------------------
+local env = (type(getgenv) == "function" and getgenv()) or _G
+if type(env.FastEmoteCleanup) == "function" then
+	pcall(env.FastEmoteCleanup)
 end
 
-local function restore()
-    for motor, original in pairs(originals) do
-        if motor.Parent then
-            motor.Transform = original
-        end
-    end
+local characterConnection = nil
+local currentTool = nil
+local stopEmote = nil
 
-    originals = {}
+local function cleanupAll()
+	if stopEmote then
+		stopEmote()
+	end
+	if characterConnection then
+		characterConnection:Disconnect()
+		characterConnection = nil
+	end
+	if currentTool then
+		currentTool:Destroy()
+		currentTool = nil
+	end
 end
 
-local function stopEmote()
-    active = false
+env.FastEmoteCleanup = cleanupAll
 
-    if connection then
-        connection:Disconnect()
-        connection = nil
-    end
-
-    restore()
-end
-
-local function startEmote()
-    stopEmote()
-
-    local character = player.Character
-    if not character then return end
-
-    motors = findShoulder(character)
-
-    if #motors == 0 then
-        warn("No right shoulder found")
-        return
-    end
-
-    for _, motor in ipairs(motors) do
-        originals[motor] = motor.Transform
-    end
-
-    active = true
-    elapsed = 0
-
-    connection = RunService.RenderStepped:Connect(function(dt)
-        if not active then return end
-
-        elapsed += dt
-
-        local movement =
-            math.sin(elapsed * 24) * math.rad(35)
-
-        for _, motor in ipairs(motors) do
-            if motor.Parent then
-                motor.Transform =
-                    originals[motor] *
-                    CFrame.Angles(0, 0, movement)
-            end
-        end
-    end)
-end
-
-tool.Equipped:Connect(function()
-    equipped = true
-    startEmote()
+-- Backpack-Leiste einschalten (noetig fuer die Touch-Hotbar)
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
 end)
 
-tool.Unequipped:Connect(function()
-    equipped = false
-    stopEmote()
+local function notify(text, duration)
+	pcall(function()
+		StarterGui:SetCore("SendNotification", {
+			Title = TOOL_NAME,
+			Text = text,
+			Duration = duration,
+		})
+	end)
+end
+
+---------------------------------------------------------------------
+-- Rechte Schulter finden (R6 oder R15)
+---------------------------------------------------------------------
+local function getRightShoulder(character)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return nil, nil
+	end
+
+	if humanoid.RigType == Enum.HumanoidRigType.R15 then
+		local upperArm = character:FindFirstChild("RightUpperArm")
+		local motor = upperArm and upperArm:FindFirstChild("RightShoulder")
+		if motor and motor:IsA("Motor6D") then
+			return motor, "R15"
+		end
+	else
+		local torso = character:FindFirstChild("Torso")
+		local motor = torso and torso:FindFirstChild("Right Shoulder")
+		if motor and motor:IsA("Motor6D") then
+			return motor, "R6"
+		end
+	end
+
+	return nil, nil
+end
+
+-- Drehung, die den Arm nach vorne/oben hebt
+-- R15: Die Schulter ist nicht gedreht -> X-Achse
+-- R6:  Die Schulter ist um 90 Grad gedreht -> dort ist es die Z-Achse
+local function armRotation(rigType, angle)
+	if rigType == "R15" then
+		return CFrame.Angles(angle, 0, 0)
+	end
+	return CFrame.Angles(0, 0, angle)
+end
+
+---------------------------------------------------------------------
+-- Tool erstellen
+---------------------------------------------------------------------
+local function createTool()
+	local backpack = player:WaitForChild("Backpack", 10)
+	if not backpack then
+		warn("[Fast Emote] Backpack nicht gefunden.")
+		return
+	end
+
+	-- Alte Tools entfernen, damit es keine Duplikate gibt
+	local old = backpack:FindFirstChild(TOOL_NAME)
+	if old then
+		old:Destroy()
+	end
+	local character = player.Character
+	if character then
+		local equippedOld = character:FindFirstChild(TOOL_NAME)
+		if equippedOld and equippedOld:IsA("Tool") then
+			equippedOld:Destroy()
+		end
+	end
+
+	local tool = Instance.new("Tool")
+	tool.Name = TOOL_NAME
+	tool.ToolTip = "Antippen: Geschwindigkeit wechseln"
+	tool.RequiresHandle = false
+	tool.CanBeDropped = false
+	tool.ManualActivationOnly = false
+
+	local connection = nil
+	local motor = nil
+	local originalC0 = nil
+	local speedIndex = 1
+	local elapsed = 0
+
+	local function stop()
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+		if motor and originalC0 then
+			motor.C0 = originalC0
+			motor.Transform = CFrame.new()
+		end
+		motor = nil
+		originalC0 = nil
+	end
+
+	local function start()
+		stop()
+
+		local char = player.Character
+		if not char then
+			return
+		end
+
+		local shoulder, rigType = getRightShoulder(char)
+		if not shoulder then
+			warn("[Fast Emote] Rechte Schulter nicht gefunden.")
+			return
+		end
+
+		motor = shoulder
+		originalC0 = shoulder.C0
+		elapsed = 0
+
+		-- Stepped laeuft NACH dem Animator. Hier ueberschreiben wir die
+		-- Standard-Animation des rechten Arms (Transform) und drehen
+		-- zusaetzlich den Gelenk-Offset C0, den Animationen nie veraendern.
+		connection = RunService.Stepped:Connect(function(_, deltaTime)
+			if not shoulder.Parent or tool.Parent ~= char then
+				stop()
+				return
+			end
+			elapsed = elapsed + deltaTime
+			local swing = math.sin(elapsed * SPEEDS[speedIndex] * math.pi * 2)
+			local angle = BASE_ANGLE + swing * AMPLITUDE
+			shoulder.Transform = CFrame.new()
+			shoulder.C0 = originalC0 * armRotation(rigType, angle)
+		end)
+	end
+
+	tool.Equipped:Connect(start)
+	tool.Unequipped:Connect(stop)
+	tool.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			stop()
+		end
+	end)
+
+	-- Touch / Klick waehrend ausgeruestet: Geschwindigkeit wechseln
+	tool.Activated:Connect(function()
+		speedIndex = speedIndex % #SPEEDS + 1
+		notify("Geschwindigkeit: Stufe " .. speedIndex .. " / " .. #SPEEDS, 1.5)
+	end)
+
+	tool.Parent = backpack
+	currentTool = tool
+	stopEmote = stop
+end
+
+---------------------------------------------------------------------
+-- Start und nach jedem Respawn neu erstellen
+-- (beim Respawn bekommt der Spieler ein neues, leeres Backpack)
+---------------------------------------------------------------------
+characterConnection = player.CharacterAdded:Connect(function(character)
+	if stopEmote then
+		stopEmote()
+	end
+	character:WaitForChild("Humanoid", 10)
+	createTool()
 end)
 
-player.CharacterAdded:Connect(function()
-    stopEmote()
-end)
+if player.Character then
+	createTool()
+end
 
-tool.Destroying:Connect(stopEmote)
+notify("Tool im Backpack! In der Hotbar antippen.", 3)
