@@ -1,0 +1,121 @@
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local backpack = player:WaitForChild("Backpack")
+
+local tool = Instance.new("Tool")
+tool.Name = "Fast Emote"
+tool.ToolTip = "Click to play / stop"
+tool.RequiresHandle = false
+tool.CanBeDropped = false
+tool.Parent = backpack
+
+local active = false
+local equipped = false
+local connection
+local motors = {}
+local originals = {}
+local elapsed = 0
+
+local function findShoulder(character)
+    local result = {}
+
+    for _, obj in ipairs(character:GetDescendants()) do
+        if obj:IsA("Motor6D") then
+            local name = obj.Name:lower()
+
+            if name == "rightshoulder"
+                or name == "right shoulder" then
+                table.insert(result, obj)
+            end
+        end
+    end
+
+    return result
+end
+
+local function restore()
+    for motor, original in pairs(originals) do
+        if motor.Parent then
+            motor.Transform = original
+        end
+    end
+
+    originals = {}
+end
+
+local function stopEmote()
+    active = false
+
+    if connection then
+        connection:Disconnect()
+        connection = nil
+    end
+
+    restore()
+end
+
+local function startEmote()
+    stopEmote()
+
+    local character = player.Character
+    if not character then return end
+
+    motors = findShoulder(character)
+
+    if #motors == 0 then
+        warn("No right shoulder found")
+        return
+    end
+
+    for _, motor in ipairs(motors) do
+        originals[motor] = motor.Transform
+    end
+
+    active = true
+    elapsed = 0
+
+    connection = RunService.RenderStepped:Connect(function(dt)
+        if not active then return end
+
+        elapsed += dt
+
+        local movement =
+            math.sin(elapsed * 24) * math.rad(35)
+
+        for _, motor in ipairs(motors) do
+            if motor.Parent then
+                motor.Transform =
+                    originals[motor] *
+                    CFrame.Angles(0, 0, movement)
+            end
+        end
+    end)
+end
+
+tool.Activated:Connect(function()
+    if not equipped then return end
+
+    if active then
+        stopEmote()
+    else
+        startEmote()
+    end
+end)
+
+tool.Equipped:Connect(function()
+    equipped = true
+end)
+
+tool.Unequipped:Connect(function()
+    equipped = false
+    stopEmote()
+end)
+
+player.CharacterAdded:Connect(function()
+    stopEmote()
+end)
+
+tool.Destroying:Connect(stopEmote)
