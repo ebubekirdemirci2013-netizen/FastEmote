@@ -95,18 +95,9 @@ local function startEmote()
     end)
 end
 
-tool.Activated:Connect(function()
-    if not equipped then return end
-
-    if active then
-        stopEmote()
-    else
-        startEmote()
-    end
-end)
-
 tool.Equipped:Connect(function()
     equipped = true
+    startEmote()
 end)
 
 tool.Unequipped:Connect(function()
