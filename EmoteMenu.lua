@@ -1879,7 +1879,7 @@ local stopButton = create("TextButton", {
 	BackgroundColor3 = COLORS.redDark,
 	AutoButtonColor = false,
 	Position = UDim2.new(0, 14, 0, 388),
-	Size = UDim2.new(1, -28, 0, 40),
+	Size = UDim2.new(1, -124, 0, 40),
 }, {
 	corner(8),
 	stroke(COLORS.red, 1.5, 0.1),
@@ -1895,6 +1895,26 @@ local stopButton = create("TextButton", {
 })
 stopButton.Parent = main
 track(stopButton.Activated:Connect(stopEmote))
+
+-- Menue kleiner / groesser machen (neben STOPP)
+local function sizeButton(name, text, x)
+	local button = create("TextButton", {
+		Name = name,
+		Text = "",
+		BackgroundColor3 = COLORS.card,
+		AutoButtonColor = false,
+		Position = UDim2.new(1, x, 0, 388),
+		Size = UDim2.new(0, 42, 0, 40),
+	}, {
+		corner(8),
+		stroke(COLORS.green, 1, 0.4),
+		label({ Text = text, Font = FONT_BOLD, TextSize = 22, TextColor3 = COLORS.green }),
+	})
+	button.Parent = main
+	return button
+end
+local smallerButton = sizeButton("Smaller", "-", -104)
+local biggerButton = sizeButton("Bigger", "+", -56)
 
 ---------------------------------------------------------------------
 -- Eingeklappter Button: antippen = oeffnen, ziehen = verschieben
@@ -2038,6 +2058,13 @@ menuScale.Parent = main
 local bubbleScale = create("UIScale", { Scale = 1 })
 bubbleScale.Parent = openButton
 
+-- Eigene Groesse (mit - und + neben STOPP), bleibt beim erneuten Ausfuehren
+local USER_SIZES = { 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.15, 1.3 }
+local userSize = 6
+if type(env.EmoteMenuSize) == "number" and USER_SIZES[env.EmoteMenuSize] then
+	userSize = env.EmoteMenuSize
+end
+
 local function updateScale()
 	local camera = workspace.CurrentCamera
 	if not camera then
@@ -2046,9 +2073,21 @@ local function updateScale()
 	local viewport = camera.ViewportSize
 	local fit = math.min((viewport.Y - 40) / MENU_HEIGHT, (viewport.X * 0.6) / MENU_WIDTH, 1)
 	local scale = math.max(fit, 0.5)
-	menuScale.Scale = scale
+	menuScale.Scale = math.max(scale * USER_SIZES[userSize], 0.3)
 	bubbleScale.Scale = math.max(scale, 0.75)
 end
+
+local function changeSize(step)
+	userSize = math.max(1, math.min(userSize + step, #USER_SIZES))
+	env.EmoteMenuSize = userSize
+	updateScale()
+end
+track(smallerButton.Activated:Connect(function()
+	changeSize(-1)
+end))
+track(biggerButton.Activated:Connect(function()
+	changeSize(1)
+end))
 updateScale()
 if workspace.CurrentCamera then
 	track(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
