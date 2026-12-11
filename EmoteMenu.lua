@@ -683,6 +683,12 @@ local function findMotor(character, partName, motorName)
 	if motor and motor:IsA("Motor6D") then
 		return motor
 	end
+	-- Manche Spiele haengen die Gelenke woanders hin: ueberall suchen
+	for _, child in ipairs(character:GetDescendants()) do
+		if child.Name == motorName and child:IsA("Motor6D") then
+			return child
+		end
+	end
 	return nil
 end
 
@@ -695,7 +701,14 @@ local function getJoints(character)
 
 	local joints = { humanoid = humanoid, wrists = { R = {}, L = {} } }
 
-	if humanoid.RigType == Enum.HumanoidRigType.R15 then
+	-- R15 erkennt man am Koerper, nicht nur an der Einstellung
+	local isR15 = humanoid.RigType == Enum.HumanoidRigType.R15
+	if character:FindFirstChild("UpperTorso") then
+		isR15 = true
+	elseif character:FindFirstChild("Torso") then
+		isR15 = false
+	end
+	if isR15 then
 		joints.R = findMotor(character, "RightUpperArm", "RightShoulder")
 		joints.L = findMotor(character, "LeftUpperArm", "LeftShoulder")
 		joints.RE = findMotor(character, "RightLowerArm", "RightElbow")
@@ -715,6 +728,9 @@ local function getJoints(character)
 			table.insert(joints.wrists.L, leftWrist)
 		end
 		joints.rootHeight = humanoid.HipHeight + rootPart.Size.Y / 2
+		if joints.rootHeight < 1.5 then
+			joints.rootHeight = 3
+		end
 	else
 		joints.R = findMotor(character, "Torso", "Right Shoulder")
 		joints.L = findMotor(character, "Torso", "Left Shoulder")
@@ -1117,8 +1133,22 @@ local function startEmote(index)
 	end
 	local joints = getJoints(character)
 	if not joints then
-		warn("[Emote Menu] Gelenke nicht gefunden.")
-		return
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if EMOTES[index].physicsLie and humanoid then
+			-- Umfallen geht auch ohne Gelenke (ganzer Koerper)
+			joints = { humanoid = humanoid, wrists = { R = {}, L = {} }, rootHeight = 3 }
+		else
+			local names = {}
+			for _, child in ipairs(character:GetDescendants()) do
+				if child:IsA("Motor6D") then
+					table.insert(names, child.Parent.Name .. "." .. child.Name)
+				end
+			end
+			print("[Emote Menu] Gelenke nicht gefunden. Vorhanden: " .. (#names > 0 and table.concat(names, ", ") or "-"))
+			state.message = "> gelenke nicht gefunden_"
+			onStateChanged()
+			return
+		end
 	end
 
 	local pivots = {}
@@ -1762,7 +1792,14 @@ local function createCard(index)
 		elseif state.emoteIndex == index then
 			stopEmote()
 		else
-			startEmote(index)
+			local ok, err = pcall(startEmote, index)
+			if not ok then
+				-- Fehler anzeigen statt still nichts zu tun
+				pcall(stopEmote)
+				print("[Emote Menu] Fehler bei " .. tostring(emote.name) .. ": " .. tostring(err))
+				state.message = "> fehler: " .. string.sub(tostring(err), -38) .. "_"
+				onStateChanged()
+			end
 		end
 	end))
 end
