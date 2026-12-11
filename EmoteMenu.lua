@@ -71,6 +71,14 @@ local function lerp(a, b, k)
 	return a + (b - a) * k
 end
 
+-- Koerper zur Seite kippen, Drehpunkt ist die Aussenkante des Fusses,
+-- der am Boden bleibt (so steckt nichts im Boden)
+local function tiltOnFoot(angle, ctx)
+	local side = angle >= 0 and -1 or 1
+	local pivot = CFrame.new(side, -ctx.rootHeight, 0)
+	return pivot * CFrame.Angles(0, 0, angle) * pivot:Inverse()
+end
+
 local EMOTES = {
 	-------------------------------------------------------------- Emotes
 	{
@@ -534,6 +542,110 @@ local EMOTES = {
 	{ category = 4, id = "Alle-Zeigen", name = "Zeigen", builtin = "point", loop = true },
 	{ category = 4, id = "Alle-Jubeln", name = "Jubeln", builtin = "cheer", loop = true },
 	{ category = 4, id = "Alle-Lachen", name = "Lachen", builtin = "laugh", loop = true },
+
+	-- Neue Emotes fuer alle: Roblox-Animationen (aus dem Animate-Script)
+	-- + Bewegung des ganzen Koerpers. Beides sehen alle Spieler.
+	-- body(t, ctx) liefert die Lage des Koerpers relativ zum Stehen.
+	{ category = 4, id = "Alle-Zeitlupe", name = "Zeitlupen-Tanz", builtin = "dance", loop = true, speed = 0.35 },
+	{ category = 4, id = "Alle-Turbo", name = "Turbo-Tanz", builtin = "dance3", loop = true, speed = 2.5 },
+	{
+		category = 4, id = "Alle-Drehtanz", name = "Disco-Drehung", builtin = "dance2", loop = true,
+		body = function(t)
+			return CFrame.Angles(0, t * 0.6 * TAU, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Kreisel", name = "Kreisel", builtin = "idle", loop = true,
+		body = function(t)
+			return CFrame.Angles(0, t * 2 * TAU, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Wackeltanz", name = "Wackel-Tanz", builtin = "dance2", loop = true,
+		body = function(t, ctx)
+			return tiltOnFoot(sin(t * 1.2 * TAU) * rad(15), ctx)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Schieftanz", name = "Schief-Tanz", builtin = "dance", loop = true,
+		body = function(_, ctx)
+			return tiltOnFoot(rad(25), ctx)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Kopfstand", name = "Kopfstand-Tanz", builtin = "dance3", loop = true,
+		body = function(_, ctx)
+			return CFrame.new(0, 2 - ctx.rootHeight, 0) * CFrame.Angles(math.pi, 0, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Salto", name = "Salto", builtin = { "jump", "fall" }, loop = true,
+		body = function(t)
+			return CFrame.new(0, 1.5, 0) * CFrame.Angles(-t * 1.2 * TAU, 0, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Hüpfen", name = "Hüpfen", builtin = { "jump", "fall" }, loop = true,
+		body = function(t)
+			return CFrame.new(0, abs(sin(t * 1.5 * math.pi)) * 1.5, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Jubelsprung", name = "Jubel-Sprünge", builtin = "cheer", loop = true,
+		body = function(t)
+			return CFrame.new(0, abs(sin(t * 1.2 * math.pi)) * 1.2, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Schweben", name = "Schweben", builtin = { "swimidle", "idle" }, loop = true,
+		body = function(t)
+			return CFrame.new(0, 1.5 + sin(t * 0.5 * TAU) * 0.5, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Schwimmen", name = "Schwimmen", builtin = { "swim", "walk" }, loop = true,
+		body = function(t, ctx)
+			return CFrame.new(0, 1.5 - ctx.rootHeight + sin(t * 0.5 * TAU) * 0.2, 0) * CFrame.Angles(-rad(90), 0, 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Bodenlachen", name = "Am Boden lachen", builtin = "laugh", loop = true,
+		body = function(t, ctx)
+			return CFrame.new(0, 0.55 - ctx.rootHeight, 0)
+				* CFrame.Angles(rad(90), 0, 0)
+				* CFrame.Angles(0, sin(t * 2 * TAU) * rad(12), 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Radar", name = "Radar", builtin = "point", loop = true,
+		body = function(t)
+			return CFrame.Angles(0, sin(t * 0.4 * TAU) * rad(70), 0)
+		end,
+	},
+	{
+		category = 4, id = "Alle-Winkparty", name = "Wink-Party", builtin = "wave", loop = true,
+		body = function(t)
+			return CFrame.Angles(0, t * 0.5 * TAU, 0)
+		end,
+	},
+	{ category = 4, id = "Alle-Rennen", name = "Rennen (Stelle)", builtin = "run", loop = true },
+	{ category = 4, id = "Alle-Turborennen", name = "Turbo-Rennen", builtin = "run", loop = true, speed = 2.5 },
+	{
+		category = 4, id = "Alle-Moonwalk", name = "Moonwalk", builtin = "walk", loop = true, speed = -1,
+		body = function(t)
+			-- gleitet langsam rueckwaerts, nach 3 Studs wieder von vorne
+			return CFrame.new(0, 0, (t * 0.8) % 3)
+		end,
+	},
+	{ category = 4, id = "Alle-Luftsitzen", name = "Luft-Sitzen", builtin = "sit", loop = true },
+	{ category = 4, id = "Alle-Klettern", name = "Luft-Klettern", builtin = "climb", loop = true },
+	{ category = 4, id = "Alle-Panik", name = "Panik", builtin = "fall", loop = true },
+	{
+		category = 4, id = "Alle-Hubschrauber", name = "Hubschrauber", builtin = "cheer", loop = true,
+		body = function(t)
+			return CFrame.new(0, 1 + sin(t * 0.5 * TAU) * 0.4, 0) * CFrame.Angles(0, t * 1.5 * TAU, 0)
+		end,
+	},
 	-- Dazu kommen automatisch die Emotes aus deinem eigenen Avatar (R15)
 }
 
@@ -826,7 +938,18 @@ local function startVisible(index)
 	end
 
 	if emote.builtin then
-		local animation, animate, reason = findBuiltinAnimation(character, emote.builtin)
+		local names = type(emote.builtin) == "table" and emote.builtin or { emote.builtin }
+		local animation, animate, reason
+		for _, name in ipairs(names) do
+			local found, foundAnimate, foundReason = findBuiltinAnimation(character, name)
+			animate = animate or foundAnimate
+			reason = reason or foundReason
+			if found then
+				animation, reason = found, nil
+				break
+			end
+		end
+		local builtinName = names[1]
 		local started = false
 
 		-- Weg 1: Animation aus dem Animate-Script direkt abspielen
@@ -836,7 +959,7 @@ local function startVisible(index)
 				loaded.Priority = Enum.AnimationPriority.Action
 				loaded.Looped = emote.loop
 				loaded:Play(0.2)
-				loaded:AdjustSpeed(SPEEDS[state.speedIndex])
+				loaded:AdjustSpeed(SPEEDS[state.speedIndex] * (emote.speed or 1))
 				state.track = loaded
 				-- Falls das Spiel die Animation stoppt: neu starten
 				state.trackStopped = loaded.Stopped:Connect(function()
@@ -855,13 +978,13 @@ local function startVisible(index)
 			local playEmote = animate:FindFirstChild("PlayEmote")
 			if playEmote and playEmote:IsA("BindableFunction") then
 				local ok, played, emoteTrack = pcall(function()
-					return playEmote:Invoke(emote.builtin)
+					return playEmote:Invoke(builtinName)
 				end)
 				if ok and played then
 					state.usedPlayEmote = true
 					state.replay = function()
 						local okAgain, playedAgain, trackAgain = pcall(function()
-							return playEmote:Invoke(emote.builtin)
+							return playEmote:Invoke(builtinName)
 						end)
 						if okAgain and playedAgain and typeof(trackAgain) == "Instance" then
 							state.emoteTrack = trackAgain
@@ -905,6 +1028,26 @@ local function startVisible(index)
 
 	state.lastReplay = 0
 
+	-- Ganzer Koerper bewegt sich (Drehen, Huepfen, Kopfstand ...).
+	-- Die Lage der eigenen Figur schickt Roblox an alle Spieler.
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local bodyBase, bodyCtx, bodyTime
+	if emote.body and root then
+		local look = root.CFrame.LookVector
+		local facing = CFrame.Angles(0, math.atan2(-look.X, -look.Z), 0)
+		local joints = getJoints(character)
+		bodyBase = root.Position
+		bodyCtx = { rootHeight = (joints and joints.rootHeight) or 3 }
+		bodyTime = 0
+		state.lie = {
+			humanoid = humanoid,
+			root = root,
+			facing = facing,
+			standY = bodyBase.Y,
+		}
+		humanoid.PlatformStand = true
+	end
+
 	-- Dauerschleife: laeuft, bis man STOPP drueckt oder die Karte nochmal antippt
 	state.connection = RunService.Stepped:Connect(function(_, deltaTime)
 		if player.Character ~= character or humanoid.Health <= 0 then
@@ -912,6 +1055,13 @@ local function startVisible(index)
 			return
 		end
 		state.realTime = state.realTime + deltaTime
+		if bodyBase and state.lie then
+			bodyTime = bodyTime + deltaTime * SPEEDS[state.speedIndex]
+			humanoid.PlatformStand = true
+			root.CFrame = CFrame.new(bodyBase) * state.lie.facing * emote.body(bodyTime, bodyCtx)
+			root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+			root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+		end
 		if state.realTime - state.lastReplay < 0.5 then
 			return
 		end
@@ -922,7 +1072,7 @@ local function startVisible(index)
 			state.lastReplay = state.realTime
 			pcall(function()
 				state.track:Play(0.2)
-				state.track:AdjustSpeed(SPEEDS[state.speedIndex])
+				state.track:AdjustSpeed(SPEEDS[state.speedIndex] * (emote.speed or 1))
 			end)
 		end
 
@@ -1712,7 +1862,8 @@ for index, text in ipairs(SPEED_LABELS) do
 		state.speedIndex = index
 		if state.track then
 			pcall(function()
-				state.track:AdjustSpeed(SPEEDS[index])
+				local running = state.emoteIndex and EMOTES[state.emoteIndex]
+				state.track:AdjustSpeed(SPEEDS[index] * (running and running.speed or 1))
 			end)
 		end
 		onStateChanged()
