@@ -4,6 +4,10 @@
 	- Menue im Hacker-Stil (Matrix-Hintergrund) mit drei Reitern:
 	  Emotes, Taenze, Spezial
 	- Gemuetliches Tempo (einstellbar: 0.5x, 1x, 1.5x)
+	- Reiter "FUER ALLE": echte Roblox-Animationen (Tanz 1-3, Winken,
+	  Zeigen, Jubeln, Lachen) und die Emotes aus deinem Avatar.
+	  Die sehen ALLE Spieler. Alles andere sieht nur man selbst,
+	  weil Roblox Gelenk-Bewegungen nicht an andere Spieler sendet.
 	- Spezial: "Umfallen" - du faellst nach hinten um und bleibst liegen,
 	  bis du laeufst, springst oder auf Stopp drueckst
 	- Unterstuetzt R6 und R15 automatisch
@@ -208,11 +212,9 @@ local EMOTES = {
 	{
 		category = 2, name = "Luftgitarre",
 		pose = function(t)
+			-- Nur die linke Hand schlaegt die Saiten an
 			return {
-				Neck = A(-(rad(5) + abs(sin(t * 1 * TAU)) * rad(25))),
-				L = A(0, rad(-30), 0) * A(rad(70)),
-				R = A(0, rad(30), 0) * A(rad(40) + sin(t * 2 * TAU) * rad(15)),
-				Root = A(rad(-5)),
+				L = A(0, -rad(30), 0) * A(rad(40) + sin(t * 2 * TAU) * rad(20)),
 			}
 		end,
 	},
@@ -519,9 +521,22 @@ local EMOTES = {
 			}
 		end,
 	},
+
+	-------------------------------------------------------------- Fuer alle sichtbar
+	-- Echte Roblox-Animationen, die jeder Charakter im "Animate"-Script
+	-- mitbringt (dieselben wie /e dance usw.). Die sehen alle Spieler.
+	{ category = 4, id = "Alle-Tanz1", name = "Tanz 1", builtin = "dance", loop = true },
+	{ category = 4, id = "Alle-Tanz2", name = "Tanz 2", builtin = "dance2", loop = true },
+	{ category = 4, id = "Alle-Tanz3", name = "Tanz 3", builtin = "dance3", loop = true },
+	{ category = 4, id = "Alle-Winken", name = "Winken", builtin = "wave", loop = false },
+	{ category = 4, id = "Alle-Zeigen", name = "Zeigen", builtin = "point", loop = false },
+	{ category = 4, id = "Alle-Jubeln", name = "Jubeln", builtin = "cheer", loop = false },
+	{ category = 4, id = "Alle-Lachen", name = "Lachen", builtin = "laugh", loop = false },
+	-- Dazu kommen automatisch die Emotes aus deinem eigenen Avatar (R15)
 }
 
-local CATEGORIES = { "EMOTES", "TÄNZE", "SPEZIAL" }
+local CATEGORIES = { "EMOTES", "TÄNZE", "SPEZIAL", "FÜR ALLE" }
+local VISIBLE_CATEGORY = 4
 local SPEEDS = { 0.5, 1, 1.5 }
 local SPEED_LABELS = { "0.5x", "1x", "1.5x" }
 local JOINT_KEYS = { "R", "L", "RE", "LE", "RH", "LH", "RK", "LK", "Neck", "Root" }
@@ -616,14 +631,49 @@ local state = {
 	moveTime = 0,
 	connection = nil,
 	saved = {},   -- [Motor6D] = originales C0
+	track = nil,  -- laufende Roblox-Animation (fuer alle sichtbar)
+	trackStopped = nil,
+	usedPlayEmote = false,
+	message = nil,
 }
 
 local onStateChanged = function() end
+local refreshOwnedEmotes = function() end
+
+-- Roblox-Emotes, die ueber das Animate-Script laufen, beenden
+local function stopActionTracks()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if not animator then
+		return
+	end
+	for _, playing in ipairs(animator:GetPlayingAnimationTracks()) do
+		if playing.Priority == Enum.AnimationPriority.Action then
+			playing:Stop(0.2)
+		end
+	end
+end
 
 local function stopEmote()
 	if state.connection then
 		state.connection:Disconnect()
 		state.connection = nil
+	end
+	if state.trackStopped then
+		state.trackStopped:Disconnect()
+		state.trackStopped = nil
+	end
+	if state.track then
+		local playing = state.track
+		state.track = nil
+		pcall(function()
+			playing:Stop(0.2)
+		end)
+	end
+	if state.usedPlayEmote then
+		state.usedPlayEmote = false
+		pcall(stopActionTracks)
 	end
 	for motor, c0 in pairs(state.saved) do
 		if motor.Parent then
@@ -636,8 +686,92 @@ local function stopEmote()
 	onStateChanged()
 end
 
-local function startEmote(index)
+-- Fuer alle sichtbar: echte Roblox-Animation abspielen
+local function startVisible(index)
 	stopEmote()
+	state.message = nil
+
+	local emote = EMOTES[index]
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+
+	if emote.builtin then
+		local animate = character:FindFirstChild("Animate")
+		local folder = animate and animate:FindFirstChild(emote.builtin)
+		local animation = folder and folder:FindFirstChildOfClass("Animation")
+		if not animation or not animator then
+			state.message = "> gibt es in diesem Spiel nicht_"
+			onStateChanged()
+			return
+		end
+		local ok, loaded = pcall(function()
+			return animator:LoadAnimation(animation)
+		end)
+		if not ok or not loaded then
+			state.message = "> konnte nicht geladen werden_"
+			onStateChanged()
+			return
+		end
+		loaded.Priority = Enum.AnimationPriority.Action
+		loaded.Looped = emote.loop
+		loaded:Play(0.2)
+		loaded:AdjustSpeed(SPEEDS[state.speedIndex])
+		state.track = loaded
+		state.trackStopped = loaded.Stopped:Connect(function()
+			if state.track == loaded then
+				state.track = nil
+				stopEmote()
+			end
+		end)
+	else
+		local ok, played = pcall(function()
+			return humanoid:PlayEmote(emote.emoteName)
+		end)
+		if not ok or not played then
+			state.message = "> Emote geht hier nicht_"
+			onStateChanged()
+			return
+		end
+		state.usedPlayEmote = true
+	end
+
+	state.emoteIndex = index
+	state.realTime = 0
+	state.moveTime = 0
+
+	-- Wie bei /e in Roblox: Laufen oder Springen beendet den Emote
+	state.connection = RunService.Stepped:Connect(function(_, deltaTime)
+		if player.Character ~= character or humanoid.Health <= 0 then
+			stopEmote()
+			return
+		end
+		state.realTime = state.realTime + deltaTime
+		if state.realTime > 0.3 then
+			if humanoid.MoveDirection.Magnitude > 0.5 then
+				state.moveTime = state.moveTime + deltaTime
+			else
+				state.moveTime = 0
+			end
+			if state.moveTime > 0.15 or humanoid.Jump then
+				stopEmote()
+			end
+		end
+	end)
+
+	onStateChanged()
+end
+
+local function startEmote(index)
+	if EMOTES[index].category == VISIBLE_CATEGORY then
+		startVisible(index)
+		return
+	end
+	stopEmote()
+	state.message = nil
 
 	local character = player.Character
 	if not character then
@@ -735,8 +869,13 @@ local function startEmote(index)
 	onStateChanged()
 end
 
-track(player.CharacterAdded:Connect(function()
+track(player.CharacterAdded:Connect(function(character)
 	stopEmote()
+	task.spawn(function()
+		character:WaitForChild("Humanoid", 10)
+		task.wait(1)
+		refreshOwnedEmotes()
+	end)
 end))
 
 
@@ -1042,11 +1181,17 @@ local grid = create("ScrollingFrame", {
 grid.Parent = main
 
 local emoteCards = {}
-local categoryCount = {}
-for index, emote in ipairs(EMOTES) do
-	categoryCount[emote.category] = (categoryCount[emote.category] or 0) + 1
+
+local function createCard(index)
+	local emote = EMOTES[index]
+	local number = 0
+	for i = 1, index do
+		if EMOTES[i].category == emote.category then
+			number = number + 1
+		end
+	end
 	local tag = label({
-		Text = string.format("[%02d]", categoryCount[emote.category]),
+		Text = string.format("[%02d]", number),
 		Font = FONT_BOLD,
 		TextSize = 13,
 		TextColor3 = COLORS.green,
@@ -1067,7 +1212,7 @@ for index, emote in ipairs(EMOTES) do
 	})
 	local cardStroke = stroke(COLORS.green, 1, 0.55)
 	local card = create("TextButton", {
-		Name = emote.name,
+		Name = emote.id or emote.name,
 		LayoutOrder = index,
 		Text = "",
 		BackgroundColor3 = COLORS.card,
@@ -1087,8 +1232,67 @@ for index, emote in ipairs(EMOTES) do
 	end))
 end
 
+for index = 1, #EMOTES do
+	createCard(index)
+end
+
+-- Emotes aus deinem eigenen Avatar (nur R15) in "FUER ALLE" anzeigen
+refreshOwnedEmotes = function()
+	for index = #EMOTES, 1, -1 do
+		if EMOTES[index].owned then
+			if state.emoteIndex == index then
+				stopEmote()
+			end
+			emoteCards[index].card:Destroy()
+			emoteCards[index] = nil
+			table.remove(EMOTES, index)
+		end
+	end
+
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.RigType ~= Enum.HumanoidRigType.R15 then
+		return
+	end
+	local description = humanoid:FindFirstChildOfClass("HumanoidDescription")
+	if not description then
+		local ok, applied = pcall(function()
+			return humanoid:GetAppliedDescription()
+		end)
+		if ok then
+			description = applied
+		end
+	end
+	if not description then
+		return
+	end
+	local ok, emotes = pcall(function()
+		return description:GetEmotes()
+	end)
+	if not ok or type(emotes) ~= "table" then
+		return
+	end
+	local names = {}
+	for emoteName in pairs(emotes) do
+		table.insert(names, emoteName)
+	end
+	table.sort(names)
+	for _, emoteName in ipairs(names) do
+		table.insert(EMOTES, {
+			category = VISIBLE_CATEGORY,
+			id = "Avatar-" .. emoteName,
+			name = emoteName,
+			emoteName = emoteName,
+			owned = true,
+		})
+		createCard(#EMOTES)
+	end
+	onStateChanged()
+end
+
 for index, text in ipairs(CATEGORIES) do
 	local button, textLabel = switchButton("Tab" .. index, index, text, #CATEGORIES, tabRow)
+	textLabel.TextSize = 12
 	tabButtons[index] = { button = button, label = textLabel }
 	track(button.Activated:Connect(function()
 		selectedCategory = index
@@ -1121,6 +1325,11 @@ for index, text in ipairs(SPEED_LABELS) do
 	speedButtons[index] = { button = button, label = textLabel }
 	track(button.Activated:Connect(function()
 		state.speedIndex = index
+		if state.track then
+			pcall(function()
+				state.track:AdjustSpeed(SPEEDS[index])
+			end)
+		end
 		onStateChanged()
 	end))
 end
@@ -1209,8 +1418,14 @@ onStateChanged = function()
 	if state.emoteIndex then
 		status.Text = "> läuft: " .. upper(EMOTES[state.emoteIndex].name) .. "_"
 		status.TextColor3 = COLORS.green
+	elseif state.message then
+		status.Text = state.message
+		status.TextColor3 = COLORS.red
+	elseif selectedCategory == VISIBLE_CATEGORY then
+		status.Text = "> diese sehen ALLE Spieler_"
+		status.TextColor3 = COLORS.green
 	else
-		status.Text = "> bereit_"
+		status.Text = "> bereit (nur du siehst es)_"
 		status.TextColor3 = COLORS.muted
 	end
 end
@@ -1274,6 +1489,7 @@ end
 
 makeDraggable(titleBar, main, nil)
 makeDraggable(openButton, openButton, openMenu)
+task.spawn(refreshOwnedEmotes)
 
 ---------------------------------------------------------------------
 -- PC, Handy und iPad: Groesse automatisch an den Bildschirm anpassen
