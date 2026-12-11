@@ -24,7 +24,6 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
 local player = Players.LocalPlayer
-print("[Emote Menu] Version 12 (Luftgitarre fuer alle) geladen")
 
 ---------------------------------------------------------------------
 -- Alte Version aufraeumen, falls das Script mehrfach ausgefuehrt wird
@@ -211,7 +210,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 2, name = "Luftgitarre", guitar = true,
+		category = 2, name = "Luftgitarre",
 		pose = function(t)
 			-- Nur die rechte Hand schlaegt schnell die Saiten an (wie bei einem Song)
 			return {
@@ -525,10 +524,6 @@ local EMOTES = {
 	-------------------------------------------------------------- Fuer alle sichtbar
 	-- Echte Roblox-Animationen, die jeder Charakter im "Animate"-Script
 	-- mitbringt (dieselben wie /e dance usw.). Die sehen alle Spieler.
-	-- Luftgitarre: du bekommst das Item in die Hand, und das Animate-Script
-	-- von Roblox spielt immer wieder den Schlag mit dem rechten Arm
-	-- (wie bei einem Schwert). Das sehen alle Spieler.
-	{ category = 4, id = "Alle-Luftgitarre", name = "Luftgitarre", guitar = true, toolSlash = true },
 	{ category = 4, id = "Alle-Tanz1", name = "Tanz 1", builtin = "dance", loop = true },
 	{ category = 4, id = "Alle-Tanz2", name = "Tanz 2", builtin = "dance2", loop = true },
 	{ category = 4, id = "Alle-Tanz3", name = "Tanz 3", builtin = "dance3", loop = true },
@@ -658,12 +653,7 @@ local state = {
 	needReplay = false,
 	lastReplay = 0,
 	lie = nil,          -- Daten zum Hinlegen (Umfallen)
-	message = nil,      -- Fehlermeldung (rot)
-	info = nil,         -- Hinweis (gruen)
-	note = nil,         -- Zusatz zu "laeuft"
-	equipping = false,
-	guitarTool = nil,   -- das Item "Luftgitarre"
-	guitarGiven = false,
+	message = nil,
 }
 
 local onStateChanged = function() end
@@ -735,17 +725,7 @@ local function stopEmote()
 		end
 	end
 	state.saved = {}
-	local wasGuitar = state.emoteIndex and EMOTES[state.emoteIndex] and EMOTES[state.emoteIndex].guitar
 	state.emoteIndex = nil
-	state.note = nil
-	-- Luftgitarre gestoppt (STOPP oder anderer Emote): Item wieder weglegen
-	local tool = state.guitarTool
-	if wasGuitar and tool and player.Character and tool.Parent == player.Character then
-		local backpack = player:FindFirstChildOfClass("Backpack")
-		pcall(function()
-			tool.Parent = backpack
-		end)
-	end
 	onStateChanged()
 end
 
@@ -808,7 +788,6 @@ end
 local function startVisible(index)
 	stopEmote()
 	state.message = nil
-	state.info = nil
 
 	local emote = EMOTES[index]
 	local character = player.Character
@@ -819,12 +798,6 @@ local function startVisible(index)
 
 	if emote.builtin then
 		local animation, animate, reason = findBuiltinAnimation(character, emote.builtin)
-		if not animation and emote.builtinFallback then
-			local other, otherAnimate = findBuiltinAnimation(character, emote.builtinFallback)
-			if other then
-				animation, animate, reason = other, otherAnimate, nil
-			end
-		end
 		local started = false
 
 		-- Weg 1: Animation aus dem Animate-Script direkt abspielen
@@ -834,7 +807,7 @@ local function startVisible(index)
 				loaded.Priority = Enum.AnimationPriority.Action
 				loaded.Looped = emote.loop
 				loaded:Play(0.2)
-				loaded:AdjustSpeed(SPEEDS[state.speedIndex] * (emote.speedFactor or 1))
+				loaded:AdjustSpeed(SPEEDS[state.speedIndex])
 				state.track = loaded
 				-- Falls das Spiel die Animation stoppt: neu starten
 				state.trackStopped = loaded.Stopped:Connect(function()
@@ -920,7 +893,7 @@ local function startVisible(index)
 			state.lastReplay = state.realTime
 			pcall(function()
 				state.track:Play(0.2)
-				state.track:AdjustSpeed(SPEEDS[state.speedIndex] * (emote.speedFactor or 1))
+				state.track:AdjustSpeed(SPEEDS[state.speedIndex])
 			end)
 		end
 
@@ -950,20 +923,13 @@ local function startVisible(index)
 	onStateChanged()
 end
 
-local startToolSlash = function() end
-
 local function startEmote(index)
-	if EMOTES[index].toolSlash then
-		startToolSlash(index)
-		return
-	end
 	if EMOTES[index].builtin or EMOTES[index].emoteName then
 		startVisible(index)
 		return
 	end
 	stopEmote()
 	state.message = nil
-	state.info = nil
 
 	local character = player.Character
 	if not character then
@@ -1094,209 +1060,8 @@ local function startEmote(index)
 	onStateChanged()
 end
 
----------------------------------------------------------------------
--- Item "Luftgitarre": ausruesten = spielen, weglegen = aufhoeren
----------------------------------------------------------------------
-local function findGuitarIndex(visible)
-	for index, emote in ipairs(EMOTES) do
-		if emote.guitar and ((emote.toolSlash == true) == visible) then
-			return index
-		end
-	end
-	return nil
-end
-
-local function isGuitarRunning()
-	return state.emoteIndex ~= nil and EMOTES[state.emoteIndex].guitar == true
-end
-
--- Die normale Item-Leiste von Roblox einschalten (manche Spiele verstecken sie)
-local function showBackpackBar()
-	pcall(function()
-		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
-	end)
-end
-
-local function createGuitarTool()
-	local backpack = player:FindFirstChildOfClass("Backpack")
-	if not backpack then
-		return nil
-	end
-	local old = state.guitarTool
-	if old and old.Parent and (old.Parent == backpack or old.Parent == player.Character) then
-		return old
-	end
-
-	local tool = Instance.new("Tool")
-	tool.Name = "Luftgitarre"
-	tool.ToolTip = "Antippen zum Spielen"
-	tool.RequiresHandle = false
-	tool.CanBeDropped = false
-
-	-- Unsichtbarer Griff: Das Animate-Script von Roblox spielt die
-	-- Item-Animationen nur bei Items mit "Handle"
-	local handle = Instance.new("Part")
-	handle.Name = "Handle"
-	handle.Size = Vector3.new(0.2, 0.2, 0.2)
-	handle.Transparency = 1
-	handle.CanCollide = false
-	handle.CanTouch = false
-	handle.CanQuery = false
-	handle.Massless = true
-	handle.Parent = tool
-
-	tool.Equipped:Connect(function()
-		if state.guitarTool == tool and not state.equipping and not isGuitarRunning() then
-			local visibleIndex = findGuitarIndex(true)
-			if visibleIndex then
-				startEmote(visibleIndex)
-			end
-		end
-	end)
-	tool.Unequipped:Connect(function()
-		if state.guitarTool == tool and isGuitarRunning() then
-			stopEmote()
-		end
-	end)
-	tool.Parent = backpack
-	state.guitarTool = tool
-	return tool
-end
-
--- Griff an der rechten Hand festmachen, damit er nicht herunterfaellt
-local function attachHandle(tool, character)
-	local handle = tool:FindFirstChild("Handle")
-	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
-	if not handle or not hand or handle:FindFirstChild("GuitarWeld") then
-		return
-	end
-	pcall(function()
-		local weld = Instance.new("Weld")
-		weld.Name = "GuitarWeld"
-		weld.Part0 = hand
-		weld.Part1 = handle
-		weld.C0 = CFrame.new(0, -hand.Size.Y / 2, 0)
-		weld.Parent = handle
-	end)
-end
-
--- Luftgitarre fuer alle sichtbar
-startToolSlash = function(index)
-	stopEmote()
-	state.message = nil
-	state.info = nil
-
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
-		return
-	end
-	state.guitarGiven = true
-	showBackpackBar()
-	local tool = createGuitarTool()
-	if not tool then
-		state.message = "> inventar nicht gefunden_"
-		onStateChanged()
-		return
-	end
-
-	-- Item in die Hand nehmen
-	if tool.Parent ~= character then
-		state.equipping = true
-		pcall(function()
-			humanoid:EquipTool(tool)
-		end)
-		if tool.Parent ~= character then
-			pcall(function()
-				tool.Parent = character
-			end)
-		end
-		state.equipping = false
-	end
-	attachHandle(tool, character)
-
-	local animation = findBuiltinAnimation(character, "toolslash")
-	local animate = character:FindFirstChild("Animate")
-	if not animation and not animate then
-		-- Kein Animate-Script: Ersatz, den nur du siehst
-		local localIndex = findGuitarIndex(false)
-		if localIndex then
-			startEmote(localIndex)
-			state.note = " (nur du)"
-			printDiagnosis(character, "Animate-Script fehlt (Luftgitarre)")
-			onStateChanged()
-		end
-		return
-	end
-
-	if animation then
-		-- Schlag-Animation liegt als Objekt vor: selbst abspielen
-		local loaded = loadTrack(humanoid, animation)
-		if loaded then
-			loaded.Priority = Enum.AnimationPriority.Action
-			loaded.Looped = true
-			loaded:Play(0.1)
-			loaded:AdjustSpeed(1.6 * SPEEDS[state.speedIndex])
-			state.track = loaded
-			state.trackStopped = loaded.Stopped:Connect(function()
-				if state.track == loaded then
-					state.needReplay = true
-				end
-			end)
-		end
-	end
-
-	state.emoteIndex = index
-	state.realTime = 0
-	state.lastReplay = -1
-
-	state.connection = RunService.Stepped:Connect(function(_, deltaTime)
-		if player.Character ~= character or humanoid.Health <= 0 or tool.Parent ~= character then
-			stopEmote()
-			return
-		end
-		state.realTime = state.realTime + deltaTime
-
-		if state.track then
-			if state.needReplay then
-				state.needReplay = false
-				pcall(function()
-					state.track:Play(0.1)
-					state.track:AdjustSpeed(1.6 * SPEEDS[state.speedIndex])
-				end)
-			end
-			return
-		end
-
-		-- So machen es auch Roblox-Schwerter: ein StringValue "toolanim"
-		-- mit "Slash" im Item -> das Animate-Script spielt den Schlag.
-		local interval = math.max(0.4, 0.55 / SPEEDS[state.speedIndex])
-		if state.realTime - state.lastReplay >= interval or state.lastReplay < 0 then
-			state.lastReplay = state.realTime
-			pcall(function()
-				local old = tool:FindFirstChild("toolanim")
-				if old then
-					old:Destroy()
-				end
-				local value = Instance.new("StringValue")
-				value.Name = "toolanim"
-				value.Value = "Slash"
-				value.Parent = tool
-			end)
-		end
-	end)
-
-	onStateChanged()
-end
-
 track(player.CharacterAdded:Connect(function(character)
 	stopEmote()
-	if state.guitarGiven then
-		task.spawn(function()
-			player:WaitForChild("Backpack", 10)
-			createGuitarTool()
-		end)
-	end
 	task.spawn(function()
 		character:WaitForChild("Humanoid", 10)
 		task.wait(1)
@@ -1650,14 +1415,7 @@ local function createCard(index)
 	emoteCards[index] = { card = card, stroke = cardStroke, tag = tag, name = name }
 
 	track(card.Activated:Connect(function()
-		if emote.toolSlash then
-			-- Luftgitarre (Item): laufende Gitarre stoppen, sonst spielen
-			if isGuitarRunning() then
-				stopEmote()
-			else
-				startEmote(index)
-			end
-		elseif state.emoteIndex == index then
+		if state.emoteIndex == index then
 			stopEmote()
 		else
 			startEmote(index)
@@ -1760,9 +1518,7 @@ for index, text in ipairs(SPEED_LABELS) do
 		state.speedIndex = index
 		if state.track then
 			pcall(function()
-				local running = state.emoteIndex and EMOTES[state.emoteIndex]
-				local factor = (running and running.toolSlash and 1.6) or (running and running.speedFactor) or 1
-				state.track:AdjustSpeed(SPEEDS[index] * factor)
+				state.track:AdjustSpeed(SPEEDS[index])
 			end)
 		end
 		onStateChanged()
@@ -1851,14 +1607,11 @@ onStateChanged = function()
 		entry.label.TextColor3 = active and COLORS.black or COLORS.green
 	end
 	if state.emoteIndex then
-		status.Text = "> läuft: " .. upper(EMOTES[state.emoteIndex].name) .. upper(state.note or "") .. "_"
+		status.Text = "> läuft: " .. upper(EMOTES[state.emoteIndex].name) .. "_"
 		status.TextColor3 = COLORS.green
 	elseif state.message then
 		status.Text = state.message
 		status.TextColor3 = COLORS.red
-	elseif state.info then
-		status.Text = state.info
-		status.TextColor3 = COLORS.green
 	elseif selectedCategory == VISIBLE_CATEGORY or selectedCategory == 3 then
 		status.Text = "> diese sehen ALLE Spieler_"
 		status.TextColor3 = COLORS.green
@@ -1976,12 +1729,6 @@ screenGui.Parent = guiParent
 ---------------------------------------------------------------------
 env.EmoteMenuCleanup = function()
 	stopEmote()
-	if state.guitarTool then
-		pcall(function()
-			state.guitarTool:Destroy()
-		end)
-		state.guitarTool = nil
-	end
 	for _, connection in ipairs(connections) do
 		connection:Disconnect()
 	end
