@@ -210,11 +210,14 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 2, name = "Luftgitarre",
+		-- Antippen gibt dir das Item "Luftgitarre" (siehe unten).
+		-- Diese Bewegung ist nur der Ersatz, falls das Spiel keine
+		-- Roblox-Schlag-Animation hat.
+		category = 2, name = "Luftgitarre", guitar = true,
 		pose = function(t)
 			-- Nur die rechte Hand schlaegt schnell die Saiten an (wie bei einem Song)
 			return {
-				R = A(0, rad(30), 0) * A(rad(40) + sin(t * 4.5 * TAU) * rad(18)),
+				R = A(rad(40) + sin(t * 4.5 * TAU) * rad(18)),
 			}
 		end,
 	},
@@ -531,6 +534,12 @@ local EMOTES = {
 	{ category = 4, id = "Alle-Zeigen", name = "Zeigen", builtin = "point", loop = true },
 	{ category = 4, id = "Alle-Jubeln", name = "Jubeln", builtin = "cheer", loop = true },
 	{ category = 4, id = "Alle-Lachen", name = "Lachen", builtin = "laugh", loop = true },
+	-- Luftgitarre als Item: die Schlag-Animation von Roblox (rechter Arm),
+	-- schnell in Dauerschleife. Die sehen alle Spieler.
+	{
+		category = 4, id = "Alle-Luftgitarre", name = "Luftgitarre", guitar = true,
+		builtin = "toolslash", builtinFallback = "toollunge", loop = true, speedFactor = 1.6,
+	},
 	-- Dazu kommen automatisch die Emotes aus deinem eigenen Avatar (R15)
 }
 
@@ -653,7 +662,11 @@ local state = {
 	needReplay = false,
 	lastReplay = 0,
 	lie = nil,          -- Daten zum Hinlegen (Umfallen)
-	message = nil,
+	message = nil,      -- Fehlermeldung (rot)
+	info = nil,         -- Hinweis (gruen)
+	note = nil,         -- Zusatz zu "laeuft"
+	guitarTool = nil,   -- das Item "Luftgitarre"
+	guitarGiven = false,
 }
 
 local onStateChanged = function() end
@@ -725,7 +738,17 @@ local function stopEmote()
 		end
 	end
 	state.saved = {}
+	local wasGuitar = state.emoteIndex and EMOTES[state.emoteIndex] and EMOTES[state.emoteIndex].guitar
 	state.emoteIndex = nil
+	state.note = nil
+	-- Luftgitarre gestoppt (STOPP oder anderer Emote): Item wieder weglegen
+	local tool = state.guitarTool
+	if wasGuitar and tool and player.Character and tool.Parent == player.Character then
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		pcall(function()
+			tool.Parent = backpack
+		end)
+	end
 	onStateChanged()
 end
 
@@ -788,6 +811,7 @@ end
 local function startVisible(index)
 	stopEmote()
 	state.message = nil
+	state.info = nil
 
 	local emote = EMOTES[index]
 	local character = player.Character
@@ -798,6 +822,12 @@ local function startVisible(index)
 
 	if emote.builtin then
 		local animation, animate, reason = findBuiltinAnimation(character, emote.builtin)
+		if not animation and emote.builtinFallback then
+			local other, otherAnimate = findBuiltinAnimation(character, emote.builtinFallback)
+			if other then
+				animation, animate, reason = other, otherAnimate, nil
+			end
+		end
 		local started = false
 
 		-- Weg 1: Animation aus dem Animate-Script direkt abspielen
@@ -807,7 +837,7 @@ local function startVisible(index)
 				loaded.Priority = Enum.AnimationPriority.Action
 				loaded.Looped = emote.loop
 				loaded:Play(0.2)
-				loaded:AdjustSpeed(SPEEDS[state.speedIndex])
+				loaded:AdjustSpeed(SPEEDS[state.speedIndex] * (emote.speedFactor or 1))
 				state.track = loaded
 				-- Falls das Spiel die Animation stoppt: neu starten
 				state.trackStopped = loaded.Stopped:Connect(function()
@@ -893,7 +923,7 @@ local function startVisible(index)
 			state.lastReplay = state.realTime
 			pcall(function()
 				state.track:Play(0.2)
-				state.track:AdjustSpeed(SPEEDS[state.speedIndex])
+				state.track:AdjustSpeed(SPEEDS[state.speedIndex] * (emote.speedFactor or 1))
 			end)
 		end
 
@@ -930,6 +960,7 @@ local function startEmote(index)
 	end
 	stopEmote()
 	state.message = nil
+	state.info = nil
 
 	local character = player.Character
 	if not character then
@@ -1060,8 +1091,87 @@ local function startEmote(index)
 	onStateChanged()
 end
 
+---------------------------------------------------------------------
+-- Item "Luftgitarre": ausruesten = spielen, weglegen = aufhoeren
+---------------------------------------------------------------------
+local function findGuitarIndex(visible)
+	for index, emote in ipairs(EMOTES) do
+		if emote.guitar and ((emote.builtin ~= nil) == visible) then
+			return index
+		end
+	end
+	return nil
+end
+
+local function isGuitarRunning()
+	return state.emoteIndex ~= nil and EMOTES[state.emoteIndex].guitar == true
+end
+
+local function startGuitar()
+	local visibleIndex = findGuitarIndex(true)
+	if visibleIndex then
+		startEmote(visibleIndex)
+	end
+	if state.emoteIndex == nil then
+		-- Spiel hat keine Schlag-Animation: Ersatz, den nur du siehst
+		local localIndex = findGuitarIndex(false)
+		if localIndex then
+			startEmote(localIndex)
+			state.note = " (nur du)"
+			onStateChanged()
+		end
+	end
+end
+
+local function createGuitarTool()
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return nil
+	end
+	local old = state.guitarTool
+	if old and old.Parent and (old.Parent == backpack or old.Parent == player.Character) then
+		return old
+	end
+
+	local tool = Instance.new("Tool")
+	tool.Name = "Luftgitarre"
+	tool.ToolTip = "Antippen zum Spielen"
+	tool.RequiresHandle = false
+	tool.CanBeDropped = false
+	tool.Equipped:Connect(function()
+		if state.guitarTool == tool and not isGuitarRunning() then
+			startGuitar()
+		end
+	end)
+	tool.Unequipped:Connect(function()
+		if state.guitarTool == tool and isGuitarRunning() then
+			stopEmote()
+		end
+	end)
+	tool.Parent = backpack
+	state.guitarTool = tool
+	return tool
+end
+
+local function giveGuitar()
+	state.guitarGiven = true
+	state.message = nil
+	if createGuitarTool() then
+		state.info = "> item im inventar: LUFTGITARRE_"
+	else
+		state.message = "> inventar nicht gefunden_"
+	end
+	onStateChanged()
+end
+
 track(player.CharacterAdded:Connect(function(character)
 	stopEmote()
+	if state.guitarGiven then
+		task.spawn(function()
+			player:WaitForChild("Backpack", 10)
+			createGuitarTool()
+		end)
+	end
 	task.spawn(function()
 		character:WaitForChild("Humanoid", 10)
 		task.wait(1)
@@ -1415,7 +1525,14 @@ local function createCard(index)
 	emoteCards[index] = { card = card, stroke = cardStroke, tag = tag, name = name }
 
 	track(card.Activated:Connect(function()
-		if state.emoteIndex == index then
+		if emote.guitar then
+			-- Luftgitarre: Item geben bzw. laufende Gitarre stoppen
+			if isGuitarRunning() then
+				stopEmote()
+			else
+				giveGuitar()
+			end
+		elseif state.emoteIndex == index then
 			stopEmote()
 		else
 			startEmote(index)
@@ -1518,7 +1635,8 @@ for index, text in ipairs(SPEED_LABELS) do
 		state.speedIndex = index
 		if state.track then
 			pcall(function()
-				state.track:AdjustSpeed(SPEEDS[index])
+				local factor = state.emoteIndex and EMOTES[state.emoteIndex].speedFactor or 1
+				state.track:AdjustSpeed(SPEEDS[index] * factor)
 			end)
 		end
 		onStateChanged()
@@ -1588,6 +1706,7 @@ end))
 onStateChanged = function()
 	for index, entry in ipairs(emoteCards) do
 		local active = state.emoteIndex == index
+			or (EMOTES[index].guitar == true and isGuitarRunning())
 		tween(entry.card, {
 			BackgroundColor3 = active and COLORS.green or COLORS.card,
 			BackgroundTransparency = active and 0 or 0.15,
@@ -1607,11 +1726,14 @@ onStateChanged = function()
 		entry.label.TextColor3 = active and COLORS.black or COLORS.green
 	end
 	if state.emoteIndex then
-		status.Text = "> läuft: " .. upper(EMOTES[state.emoteIndex].name) .. "_"
+		status.Text = "> läuft: " .. upper(EMOTES[state.emoteIndex].name) .. upper(state.note or "") .. "_"
 		status.TextColor3 = COLORS.green
 	elseif state.message then
 		status.Text = state.message
 		status.TextColor3 = COLORS.red
+	elseif state.info then
+		status.Text = state.info
+		status.TextColor3 = COLORS.green
 	elseif selectedCategory == VISIBLE_CATEGORY or selectedCategory == 3 then
 		status.Text = "> diese sehen ALLE Spieler_"
 		status.TextColor3 = COLORS.green
@@ -1729,6 +1851,12 @@ screenGui.Parent = guiParent
 ---------------------------------------------------------------------
 env.EmoteMenuCleanup = function()
 	stopEmote()
+	if state.guitarTool then
+		pcall(function()
+			state.guitarTool:Destroy()
+		end)
+		state.guitarTool = nil
+	end
 	for _, connection in ipairs(connections) do
 		connection:Disconnect()
 	end
