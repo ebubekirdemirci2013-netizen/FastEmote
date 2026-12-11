@@ -1,7 +1,8 @@
 --[[
 	Emote & Dance Menu  (LocalScript fuer Executor, z. B. Delta auf dem iPad)
 
-	- Buntes Menue mit drei Reitern: Emotes, Taenze, Spezial
+	- Menue im Hacker-Stil (Matrix-Hintergrund) mit drei Reitern:
+	  Emotes, Taenze, Spezial
 	- Gemuetliches Tempo (einstellbar: 0.5x, 1x, 1.5x)
 	- Spezial: "Umfallen" - du faellst nach hinten um und bleibst liegen,
 	  bis du laeufst, springst oder auf Stopp drueckst
@@ -65,15 +66,10 @@ local function lerp(a, b, k)
 	return a + (b - a) * k
 end
 
-local function rgb(r, g, b)
-	return Color3.fromRGB(r, g, b)
-end
-
 local EMOTES = {
 	-------------------------------------------------------------- Emotes
 	{
-		category = 1, name = "Winken", icon = "👋",
-		colors = { rgb(255, 170, 0), rgb(255, 80, 130) },
+		category = 1, name = "Winken",
 		pose = function(t)
 			return {
 				R = A(rad(10), 0, rad(150) + sin(t * 1.8 * TAU) * rad(22)),
@@ -82,8 +78,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 1, name = "Boxen", icon = "🥊",
-		colors = { rgb(255, 60, 60), rgb(255, 150, 40) },
+		category = 1, name = "Boxen",
 		pose = function(t, ctx)
 			-- Abwechselnd rechts und links zuschlagen, sonst Deckung
 			local f = 0.75
@@ -107,8 +102,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 1, name = "Klatschen", icon = "👏",
-		colors = { rgb(255, 210, 50), rgb(255, 120, 30) },
+		category = 1, name = "Klatschen",
 		pose = function(t)
 			local inward = rad(18) + sin(t * 2 * TAU) * rad(18)
 			return {
@@ -118,8 +112,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 1, name = "Trommeln", icon = "🥁",
-		colors = { rgb(0, 200, 150), rgb(0, 130, 255) },
+		category = 1, name = "Trommeln",
 		pose = function(t)
 			return {
 				R = A(rad(50) + sin(t * 2.5 * TAU) * rad(25)),
@@ -128,8 +121,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 1, name = "Jubeln", icon = "🙌",
-		colors = { rgb(255, 80, 200), rgb(140, 70, 255) },
+		category = 1, name = "Jubeln",
 		pose = function(t)
 			local pump = sin(t * 1.5 * TAU) * rad(18)
 			return {
@@ -140,8 +132,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 1, name = "Windmühle", icon = "🌀",
-		colors = { rgb(0, 210, 255), rgb(80, 90, 255) },
+		category = 1, name = "Windmühle",
 		pose = function(t)
 			return { R = A(t * 1 * TAU) }
 		end,
@@ -149,8 +140,7 @@ local EMOTES = {
 
 	-------------------------------------------------------------- Taenze
 	{
-		category = 2, name = "Hüft-Swing", icon = "💃",
-		colors = { rgb(255, 70, 170), rgb(255, 160, 70) },
+		category = 2, name = "Hüft-Swing",
 		pose = function(t)
 			local s = sin(t * 1 * TAU)
 			return {
@@ -162,8 +152,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 2, name = "Disco", icon = "🕺",
-		colors = { rgb(170, 70, 255), rgb(0, 200, 255) },
+		category = 2, name = "Disco",
 		pose = function(t)
 			local k = wave01(t, 0.8)
 			return {
@@ -175,8 +164,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 2, name = "Roboter", icon = "🤖",
-		colors = { rgb(110, 130, 160), rgb(40, 200, 220) },
+		category = 2, name = "Roboter",
 		pose = function(t)
 			local step = math.floor(t * 1.5) % 4
 			local poses = {
@@ -195,8 +183,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 2, name = "Hampelmann", icon = "⭐",
-		colors = { rgb(255, 200, 0), rgb(255, 90, 0) },
+		category = 2, name = "Hampelmann",
 		pose = function(t)
 			local k = wave01(t, 1)
 			return {
@@ -207,8 +194,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 2, name = "Schwimmer", icon = "🏊",
-		colors = { rgb(0, 160, 255), rgb(0, 230, 190) },
+		category = 2, name = "Schwimmer",
 		pose = function(t)
 			return {
 				Root = A(rad(-12)),
@@ -219,8 +205,7 @@ local EMOTES = {
 		end,
 	},
 	{
-		category = 2, name = "Luftgitarre", icon = "🎸",
-		colors = { rgb(255, 60, 60), rgb(120, 40, 220) },
+		category = 2, name = "Luftgitarre",
 		pose = function(t)
 			return {
 				Neck = A(-(rad(5) + abs(sin(t * 1 * TAU)) * rad(25))),
@@ -233,8 +218,7 @@ local EMOTES = {
 
 	-------------------------------------------------------------- Spezial
 	{
-		category = 3, name = "Umfallen", icon = "💀",
-		colors = { rgb(80, 80, 110), rgb(210, 40, 60) },
+		category = 3, name = "Umfallen",
 		standUpOnMove = true,
 		pose = function(t, ctx)
 			-- In 0.45 Sekunden nach hinten umkippen, dann liegen bleiben
@@ -252,9 +236,9 @@ local EMOTES = {
 	},
 }
 
-local CATEGORIES = { "🎭 Emotes", "💃 Tänze", "⭐ Spezial" }
+local CATEGORIES = { "EMOTES", "TÄNZE", "SPEZIAL" }
 local SPEEDS = { 0.5, 1, 1.5 }
-local SPEED_LABELS = { "🐢 0.5x", "1x", "🐇 1.5x" }
+local SPEED_LABELS = { "0.5x", "1x", "1.5x" }
 local JOINT_KEYS = { "R", "L", "RE", "LE", "Neck", "Root" }
 
 ---------------------------------------------------------------------
@@ -459,29 +443,32 @@ track(player.CharacterAdded:Connect(function()
 	stopEmote()
 end))
 
+
 ---------------------------------------------------------------------
--- Design
+-- Design: Hacker-Stil (schwarz, Neon-Gruen, Code-Schrift, Matrix-Regen)
 ---------------------------------------------------------------------
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+
 local COLORS = {
-	bgTop = rgb(38, 22, 72),
-	bgBottom = rgb(14, 16, 34),
-	panel = rgb(255, 255, 255),
-	text = rgb(255, 255, 255),
-	muted = rgb(190, 185, 230),
-	pink = rgb(255, 70, 190),
-	purple = rgb(140, 80, 255),
-	cyan = rgb(0, 210, 255),
-	yellow = rgb(255, 210, 60),
-	stopA = rgb(255, 60, 90),
-	stopB = rgb(255, 120, 60),
+	background = rgb(4, 10, 6),
+	card = rgb(8, 22, 13),
+	green = rgb(0, 255, 120),
+	greenDim = rgb(0, 150, 70),
+	text = rgb(190, 255, 210),
+	muted = rgb(90, 170, 120),
+	black = rgb(0, 0, 0),
+	red = rgb(255, 60, 70),
+	redDark = rgb(40, 6, 10),
 }
 
-local RAINBOW = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, COLORS.pink),
-	ColorSequenceKeypoint.new(0.35, COLORS.purple),
-	ColorSequenceKeypoint.new(0.7, COLORS.cyan),
-	ColorSequenceKeypoint.new(1, COLORS.yellow),
-})
+local FONT = Enum.Font.Code
+local FONT_BOLD = Enum.Font.RobotoMono
+
+local function upper(text)
+	return (text:upper():gsub("ä", "Ä"):gsub("ö", "Ö"):gsub("ü", "Ü"))
+end
 
 local function create(className, props, children)
 	local obj = Instance.new(className)
@@ -507,16 +494,24 @@ local function stroke(color, thickness, transparency)
 	})
 end
 
-local function gradient(sequence, rotation)
-	return create("UIGradient", { Color = sequence, Rotation = rotation or 0 })
-end
-
-local function twoColors(a, b)
-	return ColorSequence.new(a, b)
+-- Text immer als eigenes Label, damit Hintergrund-Effekte die Schrift
+-- nicht einfaerben
+local function label(props)
+	local base = {
+		BackgroundTransparency = 1,
+		Font = FONT,
+		TextSize = 14,
+		TextColor3 = COLORS.text,
+		Size = UDim2.new(1, 0, 1, 0),
+	}
+	for key, value in pairs(props) do
+		base[key] = value
+	end
+	return create("TextLabel", base)
 end
 
 local function tween(obj, props, duration)
-	TweenService:Create(obj, TweenInfo.new(duration or 0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+	TweenService:Create(obj, TweenInfo.new(duration or 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
 end
 
 -- GUI-Container: gethui() (Executor) oder sonst PlayerGui
@@ -538,30 +533,100 @@ local screenGui = create("ScreenGui", {
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
 
--- Animierte Regenbogen-Raender
-local spinningGradients = {}
+local MENU_WIDTH = 320
+local MENU_HEIGHT = 438
 
 -- Hauptfenster
 local main = create("Frame", {
 	Name = "Main",
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 24, 0.5, 0),
-	Size = UDim2.new(0, 320, 0, 438),
-	BackgroundColor3 = COLORS.panel,
+	Size = UDim2.new(0, MENU_WIDTH, 0, MENU_HEIGHT),
+	BackgroundColor3 = COLORS.background,
+	BackgroundTransparency = 0.05,
 	BorderSizePixel = 0,
+	ClipsDescendants = true,
 }, {
-	corner(20),
-	gradient(twoColors(COLORS.bgTop, COLORS.bgBottom), 90),
+	corner(12),
+	stroke(COLORS.green, 1.5, 0.2),
 })
 main.Parent = screenGui
 
-local mainStroke = create("UIStroke", { Thickness = 3, Color = COLORS.panel })
-local mainStrokeGradient = gradient(RAINBOW, 0)
-mainStrokeGradient.Parent = mainStroke
-mainStroke.Parent = main
-table.insert(spinningGradients, mainStrokeGradient)
+---------------------------------------------------------------------
+-- Matrix-Regen im Hintergrund
+---------------------------------------------------------------------
+local RAIN_CHARS = "01010101ABCDEFXZ#$%&*+=<>/\\|{}[]"
+local RAIN_COLUMNS = 18
+local RAIN_LENGTH = 34
+local RAIN_LINE = 15
 
+local function randomChar()
+	local i = math.random(1, #RAIN_CHARS)
+	return RAIN_CHARS:sub(i, i)
+end
+
+local rainLayer = create("Frame", {
+	Name = "MatrixRain",
+	BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 1, 0),
+	ClipsDescendants = true,
+})
+rainLayer.Parent = main
+
+local rainColumns = {}
+for column = 1, RAIN_COLUMNS do
+	local chars = {}
+	for i = 1, RAIN_LENGTH do
+		chars[i] = randomChar()
+	end
+	local height = RAIN_LENGTH * RAIN_LINE
+	local columnLabel = label({
+		Text = table.concat(chars, "\n"),
+		TextSize = 14,
+		TextColor3 = COLORS.green,
+		TextTransparency = 0.78,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		LineHeight = 1,
+		Position = UDim2.new(0, (column - 1) * (MENU_WIDTH / RAIN_COLUMNS), 0, -math.random(0, height)),
+		Size = UDim2.new(0, MENU_WIDTH / RAIN_COLUMNS, 0, height),
+	})
+	columnLabel.Parent = rainLayer
+	rainColumns[column] = {
+		label = columnLabel,
+		chars = chars,
+		y = columnLabel.Position.Y.Offset,
+		speed = math.random(35, 95),
+		height = height,
+	}
+end
+
+local rainTimer = 0
+track(RunService.RenderStepped:Connect(function(deltaTime)
+	if main.Visible == false then
+		return
+	end
+	rainTimer = rainTimer + deltaTime
+	local changeChars = rainTimer > 0.12
+	if changeChars then
+		rainTimer = 0
+	end
+	for _, column in ipairs(rainColumns) do
+		column.y = column.y + column.speed * deltaTime
+		if column.y > MENU_HEIGHT then
+			column.y = -column.height
+			column.speed = math.random(35, 95)
+		end
+		if changeChars then
+			column.chars[math.random(1, RAIN_LENGTH)] = randomChar()
+			column.label.Text = table.concat(column.chars, "\n")
+		end
+		column.label.Position = UDim2.new(0, column.label.Position.X.Offset, 0, column.y)
+	end
+end))
+
+---------------------------------------------------------------------
 -- Titelleiste (zum Verschieben)
+---------------------------------------------------------------------
 local titleBar = create("Frame", {
 	Name = "TitleBar",
 	Size = UDim2.new(1, 0, 0, 62),
@@ -569,62 +634,95 @@ local titleBar = create("Frame", {
 })
 titleBar.Parent = main
 
-local title = create("TextLabel", {
-	Text = "✨ EMOTES & TÄNZE ✨",
-	Font = Enum.Font.FredokaOne,
+local title = label({
+	Text = "EMOTE//MENU",
+	Font = FONT_BOLD,
 	TextSize = 22,
-	TextColor3 = COLORS.text,
+	TextColor3 = COLORS.green,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	BackgroundTransparency = 1,
 	Position = UDim2.new(0, 18, 0, 8),
-	Size = UDim2.new(1, -70, 0, 28),
-}, { gradient(RAINBOW, 0) })
+	Size = UDim2.new(1, -80, 0, 28),
+})
 title.Parent = titleBar
 
-local status = create("TextLabel", {
+local status = label({
 	Name = "Status",
-	Text = "Tippe einen Emote an",
-	Font = Enum.Font.GothamMedium,
+	Text = "> bereit_",
 	TextSize = 13,
 	TextColor3 = COLORS.muted,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	BackgroundTransparency = 1,
 	Position = UDim2.new(0, 18, 0, 36),
-	Size = UDim2.new(1, -70, 0, 18),
+	Size = UDim2.new(1, -80, 0, 18),
 })
 status.Parent = titleBar
 
 local closeButton = create("TextButton", {
 	Name = "Close",
-	Text = "–",
-	Font = Enum.Font.GothamBold,
-	TextSize = 24,
-	TextColor3 = COLORS.text,
-	BackgroundColor3 = COLORS.panel,
-	BackgroundTransparency = 0.85,
+	Text = "",
+	BackgroundColor3 = COLORS.card,
 	AutoButtonColor = false,
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -14, 0.5, 0),
-	Size = UDim2.new(0, 38, 0, 38),
-}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	Size = UDim2.new(0, 44, 0, 34),
+}, {
+	corner(8),
+	stroke(COLORS.green, 1, 0.4),
+	label({ Text = "[-]", Font = FONT_BOLD, TextSize = 16, TextColor3 = COLORS.green }),
+})
 closeButton.Parent = titleBar
 
--- Reiter
-local tabRow = create("Frame", {
-	BackgroundColor3 = COLORS.panel,
-	BackgroundTransparency = 0.92,
-	Position = UDim2.new(0, 14, 0, 70),
-	Size = UDim2.new(1, -28, 0, 38),
-}, {
-	corner(19),
-	create("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}),
+local divider = create("Frame", {
+	BackgroundColor3 = COLORS.green,
+	BackgroundTransparency = 0.4,
+	BorderSizePixel = 0,
+	Position = UDim2.new(0, 14, 0, 62),
+	Size = UDim2.new(1, -28, 0, 1),
 })
-tabRow.Parent = main
+divider.Parent = main
 
+---------------------------------------------------------------------
+-- Schalter-Reihen (Reiter und Tempo)
+---------------------------------------------------------------------
+local function switchRow(position, size)
+	local row = create("Frame", {
+		BackgroundColor3 = COLORS.card,
+		BackgroundTransparency = 0.1,
+		Position = position,
+		Size = size,
+	}, {
+		corner(8),
+		stroke(COLORS.green, 1, 0.6),
+		create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	row.Parent = main
+	return row
+end
+
+local function switchButton(name, order, text, count, parent)
+	local textLabel = label({ Text = text, Font = FONT_BOLD, TextSize = 14 })
+	local button = create("TextButton", {
+		Name = name,
+		LayoutOrder = order,
+		Text = "",
+		BackgroundColor3 = COLORS.green,
+		BackgroundTransparency = 1,
+		AutoButtonColor = false,
+		Size = UDim2.new(1 / count, 0, 1, 0),
+	}, { corner(8), textLabel })
+	button.Parent = parent
+	return button, textLabel
+end
+
+local tabRow = switchRow(UDim2.new(0, 14, 0, 72), UDim2.new(1, -28, 0, 36))
+local tabButtons = {}
+local selectedCategory = 1
+
+---------------------------------------------------------------------
 -- Emote-Karten
+---------------------------------------------------------------------
 local grid = create("Frame", {
 	BackgroundTransparency = 1,
 	Position = UDim2.new(0, 14, 0, 120),
@@ -638,61 +736,40 @@ local grid = create("Frame", {
 })
 grid.Parent = main
 
-local selectedCategory = 1
-local tabButtons = {}
 local emoteCards = {}
-
 for index, emote in ipairs(EMOTES) do
+	local tag = label({
+		Text = string.format("[%02d]", index),
+		Font = FONT_BOLD,
+		TextSize = 13,
+		TextColor3 = COLORS.green,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 10, 0.5, 0),
+		Size = UDim2.new(0, 38, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local name = label({
+		Text = upper(emote.name),
+		Font = FONT_BOLD,
+		TextSize = 14,
+		TextColor3 = COLORS.text,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		Position = UDim2.new(0, 50, 0, 0),
+		Size = UDim2.new(1, -56, 1, 0),
+	})
+	local cardStroke = stroke(COLORS.green, 1, 0.55)
 	local card = create("TextButton", {
 		Name = emote.name,
 		LayoutOrder = index,
 		Text = "",
-		BackgroundColor3 = COLORS.panel,
+		BackgroundColor3 = COLORS.card,
+		BackgroundTransparency = 0.15,
 		AutoButtonColor = false,
 		Visible = emote.category == selectedCategory,
-	}, {
-		corner(16),
-		gradient(twoColors(emote.colors[1], emote.colors[2]), 25),
-	})
-	local cardStroke = stroke(COLORS.text, 3, 1)
-	cardStroke.Parent = card
-	local scale = create("UIScale", { Scale = 1 })
-	scale.Parent = card
-
-	local iconBubble = create("Frame", {
-		BackgroundColor3 = COLORS.panel,
-		BackgroundTransparency = 0.75,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.new(0, 46, 0, 46),
-	}, { create("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-	iconBubble.Parent = card
-
-	local icon = create("TextLabel", {
-		Text = emote.icon,
-		TextSize = 28,
-		Font = Enum.Font.GothamBold,
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 1, 0),
-	})
-	icon.Parent = iconBubble
-
-	local label = create("TextLabel", {
-		Text = emote.name,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 14,
-		TextColor3 = COLORS.text,
-		TextStrokeTransparency = 0.6,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 60, 0, 0),
-		Size = UDim2.new(1, -64, 1, 0),
-	})
-	label.Parent = card
-
+	}, { corner(8), cardStroke, tag, name })
 	card.Parent = grid
-	emoteCards[index] = { card = card, stroke = cardStroke, scale = scale }
+	emoteCards[index] = { card = card, stroke = cardStroke, tag = tag, name = name }
 
 	track(card.Activated:Connect(function()
 		if state.emoteIndex == index then
@@ -703,29 +780,9 @@ for index, emote in ipairs(EMOTES) do
 	end))
 end
 
-local function pill(name, order, text, count, parent)
-	local button = create("TextButton", {
-		Name = name,
-		LayoutOrder = order,
-		Text = text,
-		Font = Enum.Font.GothamBold,
-		TextSize = 14,
-		TextColor3 = COLORS.text,
-		BackgroundColor3 = COLORS.panel,
-		BackgroundTransparency = 1,
-		AutoButtonColor = false,
-		Size = UDim2.new(1 / count, 0, 1, 0),
-	}, {
-		create("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		gradient(twoColors(COLORS.pink, COLORS.purple), 0),
-	})
-	button.Parent = parent
-	return button
-end
-
-for index, label in ipairs(CATEGORIES) do
-	local button = pill("Tab" .. index, index, label, #CATEGORIES, tabRow)
-	tabButtons[index] = button
+for index, text in ipairs(CATEGORIES) do
+	local button, textLabel = switchButton("Tab" .. index, index, text, #CATEGORIES, tabRow)
+	tabButtons[index] = { button = button, label = textLabel }
 	track(button.Activated:Connect(function()
 		selectedCategory = index
 		for emoteIndex, entry in ipairs(emoteCards) do
@@ -735,83 +792,74 @@ for index, label in ipairs(CATEGORIES) do
 	end))
 end
 
+---------------------------------------------------------------------
 -- Tempo
-local speedLabel = create("TextLabel", {
-	Text = "⚡ Tempo",
-	Font = Enum.Font.GothamBold,
+---------------------------------------------------------------------
+local speedLabel = label({
+	Text = "TEMPO:",
+	Font = FONT_BOLD,
 	TextSize = 14,
 	TextColor3 = COLORS.muted,
 	TextXAlignment = Enum.TextXAlignment.Left,
-	BackgroundTransparency = 1,
 	Position = UDim2.new(0, 18, 0, 342),
-	Size = UDim2.new(0, 76, 0, 34),
+	Size = UDim2.new(0, 70, 0, 34),
 })
 speedLabel.Parent = main
 
-local speedRow = create("Frame", {
-	BackgroundColor3 = COLORS.panel,
-	BackgroundTransparency = 0.92,
-	Position = UDim2.new(0, 96, 0, 342),
-	Size = UDim2.new(1, -110, 0, 34),
-}, {
-	corner(17),
-	create("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}),
-})
-speedRow.Parent = main
-
+local speedRow = switchRow(UDim2.new(0, 90, 0, 342), UDim2.new(1, -104, 0, 34))
 local speedButtons = {}
-for index, label in ipairs(SPEED_LABELS) do
-	local button = pill("Speed" .. index, index, label, #SPEED_LABELS, speedRow)
-	button.TextSize = 13
-	speedButtons[index] = button
+for index, text in ipairs(SPEED_LABELS) do
+	local button, textLabel = switchButton("Speed" .. index, index, text, #SPEED_LABELS, speedRow)
+	speedButtons[index] = { button = button, label = textLabel }
 	track(button.Activated:Connect(function()
 		state.speedIndex = index
 		onStateChanged()
 	end))
 end
 
--- Stopp-Button
+---------------------------------------------------------------------
+-- Stopp-Button (Text exakt mittig)
+---------------------------------------------------------------------
 local stopButton = create("TextButton", {
 	Name = "Stop",
-	Text = "⏹  STOPP",
-	Font = Enum.Font.GothamBlack,
-	TextSize = 17,
-	TextColor3 = COLORS.text,
-	BackgroundColor3 = COLORS.panel,
+	Text = "",
+	BackgroundColor3 = COLORS.redDark,
 	AutoButtonColor = false,
 	Position = UDim2.new(0, 14, 0, 388),
 	Size = UDim2.new(1, -28, 0, 40),
 }, {
-	corner(14),
-	gradient(twoColors(COLORS.stopA, COLORS.stopB), 0),
+	corner(8),
+	stroke(COLORS.red, 1.5, 0.1),
+	label({
+		Name = "StopText",
+		Text = "[ STOPP ]",
+		Font = FONT_BOLD,
+		TextSize = 17,
+		TextColor3 = COLORS.red,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}),
 })
 stopButton.Parent = main
 track(stopButton.Activated:Connect(stopEmote))
 
--- Runder Button (eingeklapptes Menue) - antippen = oeffnen, ziehen = verschieben
+---------------------------------------------------------------------
+-- Eingeklappter Button: antippen = oeffnen, ziehen = verschieben
+---------------------------------------------------------------------
 local openButton = create("TextButton", {
 	Name = "Open",
-	Text = "💃",
-	Font = Enum.Font.GothamBold,
-	TextSize = 30,
-	TextColor3 = COLORS.text,
-	BackgroundColor3 = COLORS.panel,
+	Text = "",
+	BackgroundColor3 = COLORS.background,
 	AutoButtonColor = false,
 	Visible = false,
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 24, 0.5, 0),
 	Size = UDim2.new(0, 64, 0, 64),
 }, {
-	create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+	corner(14),
+	stroke(COLORS.green, 2, 0),
+	label({ Text = ">_", Font = FONT_BOLD, TextSize = 24, TextColor3 = COLORS.green }),
 })
-local openGradient = gradient(RAINBOW, 45)
-openGradient.Parent = openButton
-table.insert(spinningGradients, openGradient)
-local openStroke = stroke(COLORS.text, 3, 0.3)
-openStroke.Parent = openButton
 openButton.Parent = screenGui
 
 local function openMenu()
@@ -826,38 +874,39 @@ track(closeButton.Activated:Connect(function()
 	openButton.Visible = true
 end))
 
+---------------------------------------------------------------------
 -- Anzeige aktualisieren (aktiver Emote, Reiter, Tempo, Status)
+---------------------------------------------------------------------
 onStateChanged = function()
 	for index, entry in ipairs(emoteCards) do
 		local active = state.emoteIndex == index
-		entry.stroke.Transparency = active and 0 or 1
-		tween(entry.scale, { Scale = active and 1.05 or 1 })
+		tween(entry.card, {
+			BackgroundColor3 = active and COLORS.green or COLORS.card,
+			BackgroundTransparency = active and 0 or 0.15,
+		})
+		entry.stroke.Transparency = active and 0 or 0.55
+		entry.tag.TextColor3 = active and COLORS.black or COLORS.green
+		entry.name.TextColor3 = active and COLORS.black or COLORS.text
 	end
-	for index, button in ipairs(tabButtons) do
-		tween(button, { BackgroundTransparency = (selectedCategory == index) and 0 or 1 })
+	for index, entry in ipairs(tabButtons) do
+		local active = selectedCategory == index
+		tween(entry.button, { BackgroundTransparency = active and 0 or 1 })
+		entry.label.TextColor3 = active and COLORS.black or COLORS.green
 	end
-	for index, button in ipairs(speedButtons) do
-		tween(button, { BackgroundTransparency = (state.speedIndex == index) and 0 or 1 })
+	for index, entry in ipairs(speedButtons) do
+		local active = state.speedIndex == index
+		tween(entry.button, { BackgroundTransparency = active and 0 or 1 })
+		entry.label.TextColor3 = active and COLORS.black or COLORS.green
 	end
 	if state.emoteIndex then
-		local emote = EMOTES[state.emoteIndex]
-		status.Text = "▶ Läuft: " .. emote.icon .. " " .. emote.name
-		status.TextColor3 = COLORS.yellow
-		openButton.Text = emote.icon
+		status.Text = "> läuft: " .. upper(EMOTES[state.emoteIndex].name) .. "_"
+		status.TextColor3 = COLORS.green
 	else
-		status.Text = "Tippe einen Emote an"
+		status.Text = "> bereit_"
 		status.TextColor3 = COLORS.muted
-		openButton.Text = "💃"
 	end
 end
 onStateChanged()
-
--- Regenbogen-Raender langsam drehen
-track(RunService.RenderStepped:Connect(function(deltaTime)
-	for _, g in ipairs(spinningGradients) do
-		g.Rotation = (g.Rotation + deltaTime * 60) % 360
-	end
-end))
 
 ---------------------------------------------------------------------
 -- Verschieben mit Finger oder Maus
