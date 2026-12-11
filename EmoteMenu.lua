@@ -211,14 +211,11 @@ local EMOTES = {
 		end,
 	},
 	{
-		-- Antippen gibt dir das Item "Luftgitarre" (siehe unten).
-		-- Diese Bewegung ist nur der Ersatz, falls das Spiel keine
-		-- Roblox-Schlag-Animation hat.
 		category = 2, name = "Luftgitarre", guitar = true,
 		pose = function(t)
 			-- Nur die rechte Hand schlaegt schnell die Saiten an (wie bei einem Song)
 			return {
-				R = A(rad(40) + sin(t * 4.5 * TAU) * rad(18)),
+				R = A(0, rad(30), 0) * A(rad(40) + sin(t * 4.5 * TAU) * rad(18)),
 			}
 		end,
 	},
@@ -1292,18 +1289,6 @@ startToolSlash = function(index)
 	onStateChanged()
 end
 
-local function giveGuitar()
-	state.guitarGiven = true
-	state.message = nil
-	showBackpackBar()
-	if createGuitarTool() then
-		state.info = "> item im inventar: LUFTGITARRE_"
-	else
-		state.message = "> inventar nicht gefunden_"
-	end
-	onStateChanged()
-end
-
 track(player.CharacterAdded:Connect(function(character)
 	stopEmote()
 	if state.guitarGiven then
@@ -1665,15 +1650,12 @@ local function createCard(index)
 	emoteCards[index] = { card = card, stroke = cardStroke, tag = tag, name = name }
 
 	track(card.Activated:Connect(function()
-		if emote.guitar then
-			-- Luftgitarre: laufende Gitarre stoppen, sonst unter FUER ALLE
-			-- direkt spielen (Item in die Hand), unter TAENZE nur das Item geben
+		if emote.toolSlash then
+			-- Luftgitarre (Item): laufende Gitarre stoppen, sonst spielen
 			if isGuitarRunning() then
 				stopEmote()
-			elseif emote.toolSlash then
-				startEmote(index)
 			else
-				giveGuitar()
+				startEmote(index)
 			end
 		elseif state.emoteIndex == index then
 			stopEmote()
@@ -1850,7 +1832,6 @@ end))
 onStateChanged = function()
 	for index, entry in ipairs(emoteCards) do
 		local active = state.emoteIndex == index
-			or (EMOTES[index].guitar == true and isGuitarRunning())
 		tween(entry.card, {
 			BackgroundColor3 = active and COLORS.green or COLORS.card,
 			BackgroundTransparency = active and 0 or 0.15,
