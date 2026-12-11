@@ -538,9 +538,9 @@ local EMOTES = {
 	{ category = 4, id = "Alle-Tanz1", name = "Tanz 1", builtin = "dance", loop = true },
 	{ category = 4, id = "Alle-Tanz2", name = "Tanz 2", builtin = "dance2", loop = true },
 	{ category = 4, id = "Alle-Tanz3", name = "Tanz 3", builtin = "dance3", loop = true },
-	{ category = 4, id = "Alle-Winken", name = "Winken", builtin = "wave", loop = true },
+	{ category = 4, id = "Alle-Winken", name = "Winken 2", builtin = "wave", loop = true },
 	{ category = 4, id = "Alle-Zeigen", name = "Zeigen", builtin = "point", loop = true },
-	{ category = 4, id = "Alle-Jubeln", name = "Jubeln", builtin = "cheer", loop = true },
+	{ category = 4, id = "Alle-Jubeln", name = "Jubeln 2", builtin = "cheer", loop = true },
 	{ category = 4, id = "Alle-Lachen", name = "Lachen", builtin = "laugh", loop = true },
 
 	-- Neue Emotes fuer alle: Roblox-Animationen (aus dem Animate-Script)
@@ -646,26 +646,63 @@ local EMOTES = {
 			return CFrame.new(0, 1 + sin(t * 0.5 * TAU) * 0.4, 0) * CFrame.Angles(0, t * 1.5 * TAU, 0)
 		end,
 	},
+	{
+		-- Wurm: liegt auf dem Bauch und wellt sich vor und zurueck
+		category = 4, id = "Alle-Wurm", name = "Wurm", builtin = { "swimidle", "idle" }, loop = true,
+		body = function(t, ctx)
+			local wave = sin(t * 1.4 * TAU)
+			return CFrame.new(0, 0.55 - ctx.rootHeight + abs(wave) * 0.7, -sin(t * 0.2 * TAU) * 2)
+				* CFrame.Angles(-rad(90) + wave * rad(14), 0, 0)
+		end,
+	},
+	{
+		-- Robbe: liegt auf dem Bauch, Oberkoerper hoch, klatscht und wippt
+		category = 4, id = "Alle-Robbe", name = "Robbe", builtin = "cheer", loop = true,
+		body = function(t, ctx)
+			local bob = abs(sin(t * 1.6 * math.pi))
+			return CFrame.new(0, 2.2 - ctx.rootHeight + bob * 0.25, 0)
+				* CFrame.Angles(-rad(55) + bob * rad(6), 0, 0)
+		end,
+	},
 	-- Dazu kommen automatisch die Emotes aus deinem eigenen Avatar (R15)
 }
 
--- "Umfallen" auch im Reiter FUER ALLE anzeigen
+-- Nur noch zwei Reiter: alles, was alle sehen, kommt mit unter
+-- EMOTES und TAENZE (zuerst die, die alle sehen)
+local VISIBLE_DANCES = {
+	["Alle-Tanz1"] = true, ["Alle-Tanz2"] = true, ["Alle-Tanz3"] = true,
+	["Alle-Zeitlupe"] = true, ["Alle-Turbo"] = true, ["Alle-Drehtanz"] = true,
+	["Alle-Wackeltanz"] = true, ["Alle-Schieftanz"] = true, ["Alle-Kopfstand"] = true,
+	["Alle-Moonwalk"] = true, ["Alle-Wurm"] = true,
+}
+
+local function isVisibleEmote(emote)
+	return emote.builtin ~= nil or emote.emoteName ~= nil or emote.physicsLie == true or emote.giveTool == true
+end
+
 for _, emote in ipairs(EMOTES) do
-	if emote.physicsLie then
-		table.insert(EMOTES, {
-			category = 4,
-			id = "Alle-Umfallen",
-			name = emote.name,
-			physicsLie = true,
-			standUpOnMove = true,
-			pose = emote.pose,
-		})
-		break
+	if emote.category == 3 then
+		emote.category = 1
+	elseif emote.category == 4 then
+		emote.category = VISIBLE_DANCES[emote.id] and 2 or 1
+	end
+end
+do
+	local sorted = {}
+	for pass = 1, 2 do
+		for _, emote in ipairs(EMOTES) do
+			if (pass == 1) == isVisibleEmote(emote) then
+				table.insert(sorted, emote)
+			end
+		end
+	end
+	for i, emote in ipairs(sorted) do
+		EMOTES[i] = emote
 	end
 end
 
-local CATEGORIES = { "EMOTES", "TÄNZE", "SPEZIAL", "FÜR ALLE" }
-local VISIBLE_CATEGORY = 4
+local CATEGORIES = { "EMOTES", "TÄNZE" }
+local VISIBLE_CATEGORY = 1
 local SPEEDS = { 0.5, 1, 1.5 }
 local SPEED_LABELS = { "0.5x", "1x", "1.5x" }
 local JOINT_KEYS = { "R", "L", "RE", "LE", "RH", "LH", "RK", "LK", "Neck", "Root" }
@@ -677,6 +714,59 @@ local PARENT_OF = { RE = "R", LE = "L", RK = "RH", LK = "LH" }
 ---------------------------------------------------------------------
 -- Gelenke finden (R6 oder R15)
 ---------------------------------------------------------------------
+-- Welcher Koerperteil haengt an welchem Gelenk (fuer die Suche)
+local LIMB_OF = {
+	["Right Shoulder"] = "Right Arm", ["Left Shoulder"] = "Left Arm",
+	["Right Hip"] = "Right Leg", ["Left Hip"] = "Left Leg",
+	["Neck"] = "Head", ["RootJoint"] = "Torso",
+	RightShoulder = "RightUpperArm", LeftShoulder = "LeftUpperArm",
+	RightElbow = "RightLowerArm", LeftElbow = "LeftLowerArm",
+	RightWrist = "RightHand", LeftWrist = "LeftHand",
+	RightHip = "RightUpperLeg", LeftHip = "LeftUpperLeg",
+	RightKnee = "RightLowerLeg", LeftKnee = "LeftLowerLeg",
+	Root = "LowerTorso",
+}
+
+-- Neue Roblox-Gelenke (AnimationConstraint) so verpacken, dass sie sich
+-- wie die alten (Motor6D) bedienen lassen: C0 = Attachment0, C1 = Attachment1.
+local function wrapConstraint(constraint)
+	local att0, att1 = constraint.Attachment0, constraint.Attachment1
+	if not att0 or not att1 then
+		return nil
+	end
+	local baseC0 = att0.CFrame
+	local posed = nil
+	local proxy = {}
+	return setmetatable(proxy, {
+		__index = function(_, key)
+			if key == "C0" then
+				return posed or baseC0
+			elseif key == "C1" then
+				return att1.CFrame
+			elseif key == "Transform" then
+				return constraint.Transform
+			elseif key == "Parent" then
+				return constraint.Parent
+			end
+			return nil
+		end,
+		__newindex = function(_, key, value)
+			if key == "C0" then
+				if value == baseC0 then
+					posed = nil
+				else
+					posed = value
+					constraint.Transform = baseC0:Inverse() * value
+				end
+			elseif key == "Transform" then
+				if not posed then
+					constraint.Transform = value
+				end
+			end
+		end,
+	})
+end
+
 local function findMotor(character, partName, motorName)
 	local part = character:FindFirstChild(partName)
 	local motor = part and part:FindFirstChild(motorName)
@@ -684,9 +774,24 @@ local function findMotor(character, partName, motorName)
 		return motor
 	end
 	-- Manche Spiele haengen die Gelenke woanders hin: ueberall suchen
-	for _, child in ipairs(character:GetDescendants()) do
+	local descendants = character:GetDescendants()
+	for _, child in ipairs(descendants) do
 		if child.Name == motorName and child:IsA("Motor6D") then
 			return child
+		end
+	end
+	-- Neue Roblox-Gelenke: am Namen oder am angehaengten Koerperteil erkennen
+	local limb = LIMB_OF[motorName]
+	for _, child in ipairs(descendants) do
+		if child:IsA("AnimationConstraint") then
+			local att1 = child.Attachment1
+			local attachedTo = att1 and att1.Parent and att1.Parent.Name
+			if child.Name == motorName or (limb and attachedTo == limb) then
+				local wrapped = wrapConstraint(child)
+				if wrapped then
+					return wrapped
+				end
+			end
 		end
 	end
 	return nil
@@ -1140,8 +1245,8 @@ local function startEmote(index)
 		else
 			local names = {}
 			for _, child in ipairs(character:GetDescendants()) do
-				if child:IsA("Motor6D") then
-					table.insert(names, child.Parent.Name .. "." .. child.Name)
+				if child:IsA("JointInstance") or child:IsA("Constraint") then
+					table.insert(names, child.Parent.Name .. "." .. child.Name .. " (" .. child.ClassName .. ")")
 				end
 			end
 			print("[Emote Menu] Gelenke nicht gefunden. Vorhanden: " .. (#names > 0 and table.concat(names, ", ") or "-"))
@@ -2009,7 +2114,12 @@ onStateChanged = function()
 		entry.label.TextColor3 = active and COLORS.black or COLORS.green
 	end
 	if state.emoteIndex then
-		status.Text = "> läuft: " .. upper(EMOTES[state.emoteIndex].name) .. "_"
+		local running = EMOTES[state.emoteIndex]
+		local who = (isVisibleEmote(running) and not state.toolActive) and "alle sehen" or "nur du"
+		if state.toolActive then
+			who = "läuft"
+		end
+		status.Text = "> " .. who .. ": " .. upper(running.name) .. "_"
 		status.TextColor3 = COLORS.green
 	elseif state.message then
 		status.Text = state.message
@@ -2017,11 +2127,8 @@ onStateChanged = function()
 	elseif state.info then
 		status.Text = state.info
 		status.TextColor3 = COLORS.green
-	elseif selectedCategory == VISIBLE_CATEGORY or selectedCategory == 3 then
-		status.Text = "> diese sehen ALLE Spieler_"
-		status.TextColor3 = COLORS.green
 	else
-		status.Text = "> bereit (nur du siehst es)_"
+		status.Text = "> bereit_"
 		status.TextColor3 = COLORS.muted
 	end
 end
