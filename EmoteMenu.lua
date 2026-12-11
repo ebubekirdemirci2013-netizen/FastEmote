@@ -7,8 +7,9 @@
 	- Spezial: "Umfallen" - du faellst nach hinten um und bleibst liegen,
 	  bis du laeufst, springst oder auf Stopp drueckst
 	- Unterstuetzt R6 und R15 automatisch
-	- Touch-freundlich: grosse Karten, Menue und eingeklappter Button
-	  lassen sich mit dem Finger verschieben
+	- Fuer PC, Handy und iPad: Groesse passt sich automatisch an,
+	  Maus und Touch, Menue und eingeklappter Button verschiebbar,
+	  am PC blendet die rechte Shift-Taste das Menue ein/aus
 	- Keine Animation-IDs: alle Bewegungen werden ueber die Gelenke berechnet
 	- Nur auf deinem eigenen Bildschirm sichtbar
 ]]
@@ -216,6 +217,290 @@ local EMOTES = {
 		end,
 	},
 
+	-------------------------------------------------------------- Neue Taenze
+	{
+		category = 2, name = "Floss",
+		pose = function(t)
+			local s = sin(t * 1.1 * TAU)
+			local c = math.cos(t * 1.1 * TAU)
+			return {
+				R = A(c * rad(25), 0, s * rad(35)),
+				L = A(-c * rad(25), 0, s * rad(35)),
+				Root = CFrame.new(-s * 0.2, 0, 0) * A(0, 0, -s * rad(5)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Dab",
+		pose = function(t)
+			if math.floor(t / 1.4) % 2 == 0 then
+				return {
+					R = A(rad(15), 0, rad(135)),
+					L = A(0, -rad(65), 0) * A(rad(105)),
+					LE = A(rad(75)),
+					Neck = A(-rad(35), rad(20), 0),
+					Root = A(0, 0, rad(-5)),
+				}
+			end
+			return {
+				L = A(rad(15), 0, -rad(135)),
+				R = A(0, rad(65), 0) * A(rad(105)),
+				RE = A(rad(75)),
+				Neck = A(-rad(35), -rad(20), 0),
+				Root = A(0, 0, rad(5)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Macarena",
+		pose = function(t)
+			local forward = A(rad(90))
+			local crossR = A(0, rad(60), 0) * A(rad(90))
+			local crossL = A(0, -rad(60), 0) * A(rad(90))
+			local headR = A(rad(155), 0, rad(25))
+			local headL = A(rad(155), 0, -rad(25))
+			local hipR = A(0, 0, rad(30))
+			local hipL = A(0, 0, -rad(30))
+			local steps = {
+				{ R = forward, L = A(0) },
+				{ R = forward, L = forward },
+				{ R = crossR, L = forward, RE = A(rad(70)) },
+				{ R = crossR, L = crossL, RE = A(rad(70)), LE = A(rad(70)) },
+				{ R = headR, L = crossL, RE = A(rad(110)), LE = A(rad(70)) },
+				{ R = headR, L = headL, RE = A(rad(110)), LE = A(rad(110)) },
+				{ R = hipR, L = headL, RE = A(rad(60)), LE = A(rad(110)) },
+				{ R = hipR, L = hipL, RE = A(rad(60)), LE = A(rad(60)) },
+			}
+			local index = math.floor(t * 1.8) % #steps + 1
+			local pose = {}
+			for key, value in pairs(steps[index]) do
+				pose[key] = value
+			end
+			if index == #steps then
+				pose.Root = A(0, 0, sin(t * 3 * TAU) * rad(6))
+			end
+			return pose
+		end,
+	},
+	{
+		category = 2, name = "Hühnertanz",
+		pose = function(t)
+			local flap = wave01(t, 1.6)
+			local peck = wave01(t, 1.6, math.pi / 2)
+			return {
+				R = A(0, 0, rad(20) + flap * rad(35)),
+				L = A(0, 0, -(rad(20) + flap * rad(35))),
+				RE = A(rad(110)),
+				LE = A(rad(110)),
+				Neck = A(-(rad(5) + peck * rad(20))),
+				Root = A(-rad(8) * peck),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Rave",
+		pose = function(t)
+			local beat = abs(sin(t * 2 * TAU))
+			return {
+				R = A(rad(20), 0, rad(110) + wave01(t, 1) * rad(50)),
+				L = A(rad(20), 0, -(rad(110) + wave01(t, 1, math.pi) * rad(50))),
+				Neck = A(-beat * rad(15)),
+				Root = CFrame.new(0, beat * 0.12, 0),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Pinguin",
+		pose = function(t)
+			local s = sin(t * 0.9 * TAU)
+			return {
+				R = A(0, 0, rad(15) + abs(s) * rad(10)),
+				L = A(0, 0, -(rad(15) + abs(s) * rad(10))),
+				RH = A(max(0, -s) * rad(10)),
+				LH = A(max(0, s) * rad(10)),
+				Root = A(0, 0, s * rad(10)),
+				Neck = A(0, 0, -s * rad(5)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Hula",
+		pose = function(t)
+			local s = sin(t * 0.8 * TAU)
+			local c = math.cos(t * 0.8 * TAU)
+			return {
+				Root = CFrame.new(c * 0.18, 0, s * 0.18) * A(s * rad(4), 0, c * rad(5)),
+				R = A(rad(10), 0, rad(75) + sin(t * 0.8 * TAU) * rad(15)),
+				L = A(rad(10), 0, -(rad(75) + sin(t * 0.8 * TAU + math.pi) * rad(15))),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Rudern",
+		pose = function(t)
+			local k = wave01(t, 0.8)
+			return {
+				R = A(lerp(rad(80), rad(40), k)),
+				L = A(lerp(rad(80), rad(40), k)),
+				RE = A(lerp(rad(5), rad(100), k)),
+				LE = A(lerp(rad(5), rad(100), k)),
+				Root = A(lerp(rad(-15), rad(10), k)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Zombie",
+		pose = function(t)
+			local s = sin(t * 0.7 * TAU)
+			return {
+				R = A(rad(88) + sin(t * 1.4 * TAU) * rad(5)),
+				L = A(rad(88) + sin(t * 1.4 * TAU + 1) * rad(5)),
+				RH = A(max(0, s) * rad(15)),
+				LH = A(max(0, -s) * rad(15)),
+				Neck = A(-rad(10), 0, rad(20)),
+				Root = CFrame.new(s * 0.15, 0, 0) * A(0, s * rad(8), s * rad(5)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Twist",
+		pose = function(t)
+			local s = sin(t * 1.2 * TAU)
+			return {
+				Root = A(0, s * rad(25), 0),
+				R = A(0, -s * rad(30), 0) * A(rad(50)),
+				L = A(0, -s * rad(30), 0) * A(rad(50)),
+				RE = A(rad(70)),
+				LE = A(rad(70)),
+				RH = A(0, -s * rad(25), 0),
+				LH = A(0, -s * rad(25), 0),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Shuffle",
+		pose = function(t)
+			local s = sin(t * 1.2 * TAU)
+			return {
+				R = A(s * rad(35)),
+				L = A(-s * rad(35)),
+				RE = A(rad(60)),
+				LE = A(rad(60)),
+				RH = A(max(0, -s) * rad(35)),
+				LH = A(max(0, s) * rad(35)),
+				RK = A(-max(0, -s) * rad(50)),
+				LK = A(-max(0, s) * rad(50)),
+				Root = CFrame.new(0, abs(s) * 0.15, 0),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Cheerleader",
+		pose = function(t)
+			local poses = {
+				{ R = A(0, 0, rad(145)), L = A(0, 0, -rad(145)) },
+				{ R = A(0, 0, rad(90)), L = A(0, 0, -rad(90)) },
+				{ R = A(0, 0, rad(35)), L = A(0, 0, -rad(35)) },
+				{ R = A(rad(170)), L = A(rad(170)) },
+			}
+			local beat = t * 2
+			local p = poses[math.floor(beat) % #poses + 1]
+			local jump = max(0, 1 - (beat % 1) * 3) * 0.25
+			return { R = p.R, L = p.L, Root = CFrame.new(0, jump, 0) }
+		end,
+	},
+	{
+		category = 2, name = "Welle",
+		pose = function(t)
+			local w = t * 0.7 * TAU
+			return {
+				R = A(0, 0, rad(90) + sin(w) * rad(18)),
+				L = A(0, 0, -(rad(90) - sin(w - 0.8) * rad(18))),
+				RE = A(rad(15) + sin(w - 0.6) * rad(15)),
+				LE = A(rad(15) + sin(w - 1.4) * rad(15)),
+				Root = CFrame.new(sin(w - 0.4) * 0.1, 0, 0),
+				Neck = A(0, 0, sin(w - 0.4) * rad(8)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Lasso",
+		pose = function(t)
+			return {
+				R = A(0, t * 0.9 * TAU, 0) * A(0, 0, rad(150)),
+				L = A(0, 0, -rad(25)),
+				Neck = A(rad(10)),
+				Root = CFrame.new(0, abs(sin(t * 1.8 * TAU)) * 0.12, 0),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Karate",
+		pose = function(t)
+			local guardR = A(0, rad(30), 0) * A(rad(60))
+			local guardL = A(0, -rad(30), 0) * A(rad(60))
+			local poses = {
+				{ R = A(rad(90)), L = guardL, LE = A(rad(90)), Root = A(0, rad(15), 0) },
+				{ R = guardR, L = A(rad(90)), RE = A(rad(90)), Root = A(0, -rad(15), 0) },
+				{ R = guardR, L = guardL, RE = A(rad(90)), LE = A(rad(90)), RH = A(rad(80)), Root = CFrame.new(0, 0.1, 0) * A(rad(8)) },
+				{ R = guardR, L = guardL, RE = A(rad(90)), LE = A(rad(90)) },
+			}
+			local p = poses[math.floor(t * 1.4) % #poses + 1]
+			local pose = {}
+			for key, value in pairs(p) do
+				pose[key] = value
+			end
+			return pose
+		end,
+	},
+	{
+		category = 2, name = "Gewichtheber",
+		pose = function(t)
+			local k = wave01(t, 0.5)
+			return {
+				R = A(lerp(rad(60), rad(170), k)),
+				L = A(lerp(rad(60), rad(170), k)),
+				RE = A(lerp(rad(110), 0, k)),
+				LE = A(lerp(rad(110), 0, k)),
+				RH = A(rad(10) * (1 - k)),
+				LH = A(rad(10) * (1 - k)),
+				RK = A(-rad(20) * (1 - k)),
+				LK = A(-rad(20) * (1 - k)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Beinkick",
+		pose = function(t)
+			local kR = max(0, sin(t * 0.8 * TAU)) ^ 2
+			local kL = max(0, sin(t * 0.8 * TAU + math.pi)) ^ 2
+			return {
+				RH = A(rad(75) * kR),
+				LH = A(rad(75) * kL),
+				R = A(0, 0, rad(35)),
+				L = A(0, 0, -rad(35)),
+				RE = A(rad(60)),
+				LE = A(rad(60)),
+				Root = A(rad(6) * (kR + kL)),
+			}
+		end,
+	},
+	{
+		category = 2, name = "Stepptanz",
+		pose = function(t)
+			local s = sin(t * 1.6 * TAU)
+			return {
+				RH = A(max(0, s) * rad(20)),
+				RK = A(-max(0, s) * rad(35)),
+				LH = A(max(0, -s) * rad(20)),
+				LK = A(-max(0, -s) * rad(35)),
+				R = A(-s * rad(15)),
+				L = A(s * rad(15)),
+				Root = CFrame.new(0, abs(s) * 0.06, 0),
+			}
+		end,
+	},
+
 	-------------------------------------------------------------- Spezial
 	{
 		category = 3, name = "Umfallen",
@@ -239,7 +524,11 @@ local EMOTES = {
 local CATEGORIES = { "EMOTES", "TÄNZE", "SPEZIAL" }
 local SPEEDS = { 0.5, 1, 1.5 }
 local SPEED_LABELS = { "0.5x", "1x", "1.5x" }
-local JOINT_KEYS = { "R", "L", "RE", "LE", "Neck", "Root" }
+local JOINT_KEYS = { "R", "L", "RE", "LE", "RH", "LH", "RK", "LK", "Neck", "Root" }
+-- Arme und Beine drehen um ihre eigene Mittelachse
+local AXIS_PIVOT = { R = true, L = true, RH = true, LH = true }
+-- Ellbogen/Knie werden gerade gehalten, wenn nur Arm/Bein bewegt wird
+local PARENT_OF = { RE = "R", LE = "L", RK = "RH", LK = "LH" }
 
 ---------------------------------------------------------------------
 -- Gelenke finden (R6 oder R15)
@@ -269,6 +558,10 @@ local function getJoints(character)
 		joints.LE = findMotor(character, "LeftLowerArm", "LeftElbow")
 		joints.Neck = findMotor(character, "Head", "Neck")
 		joints.Root = findMotor(character, "LowerTorso", "Root")
+		joints.RH = findMotor(character, "RightUpperLeg", "RightHip")
+		joints.LH = findMotor(character, "LeftUpperLeg", "LeftHip")
+		joints.RK = findMotor(character, "RightLowerLeg", "RightKnee")
+		joints.LK = findMotor(character, "LeftLowerLeg", "LeftKnee")
 		local rightWrist = findMotor(character, "RightHand", "RightWrist")
 		local leftWrist = findMotor(character, "LeftHand", "LeftWrist")
 		if rightWrist then
@@ -283,6 +576,8 @@ local function getJoints(character)
 		joints.L = findMotor(character, "Torso", "Left Shoulder")
 		joints.Neck = findMotor(character, "Torso", "Neck")
 		joints.Root = findMotor(character, "HumanoidRootPart", "RootJoint")
+		joints.RH = findMotor(character, "Torso", "Right Hip")
+		joints.LH = findMotor(character, "Torso", "Left Hip")
 		local leg = character:FindFirstChild("Right Leg")
 		local legHeight = (leg and leg:IsA("BasePart")) and leg.Size.Y or 2
 		joints.rootHeight = rootPart.Size.Y / 2 + legHeight
@@ -301,10 +596,10 @@ local function rotateAround(pivot, originalC0, rotation)
 	return p * rotation * p:Inverse() * originalC0
 end
 
--- Arme drehen sich um die Mitte ihres oberen Endes (nicht um die
--- Innenkante), damit sie beim Hochheben nicht in Kopf oder Koerper
+-- Arme und Beine drehen sich um die Mitte ihres oberen Endes (nicht um
+-- die Innenkante), damit sie beim Hochheben nicht in Kopf oder Koerper
 -- hineinschwenken.
-local function armPivot(motor, originalC0)
+local function limbPivot(motor, originalC0)
 	local c1 = motor.C1
 	local local1 = CFrame.new(0, c1.Position.Y, 0)
 	return (originalC0 * c1:Inverse() * local1).Position
@@ -359,8 +654,8 @@ local function startEmote(index)
 		local motor = joints[key]
 		if motor then
 			state.saved[motor] = motor.C0
-			if key == "R" or key == "L" then
-				pivots[key] = armPivot(motor, motor.C0)
+			if AXIS_PIVOT[key] then
+				pivots[key] = limbPivot(motor, motor.C0)
 			else
 				pivots[key] = motor.C0.Position
 			end
@@ -406,7 +701,8 @@ local function startEmote(index)
 			local motor = joints[key]
 			if motor and motor.Parent then
 				local rotation = pose[key]
-				local isUnusedElbow = (key == "RE" and pose.R ~= nil) or (key == "LE" and pose.L ~= nil)
+				local parentKey = PARENT_OF[key]
+				local isUnusedChild = parentKey ~= nil and pose[parentKey] ~= nil
 				if rotation then
 					motor.Transform = CFrame.new()
 					if key == "Root" then
@@ -414,8 +710,8 @@ local function startEmote(index)
 					else
 						motor.C0 = rotateAround(pivots[key], state.saved[motor], rotation)
 					end
-				elseif isUnusedElbow then
-					-- Arm wird bewegt: Ellbogen gerade halten
+				elseif isUnusedChild then
+					-- Arm/Bein wird bewegt: Ellbogen/Knie gerade halten
 					motor.Transform = CFrame.new()
 					motor.C0 = state.saved[motor]
 				else
@@ -723,11 +1019,20 @@ local selectedCategory = 1
 ---------------------------------------------------------------------
 -- Emote-Karten
 ---------------------------------------------------------------------
-local grid = create("Frame", {
+-- Scrollbare Liste (Finger, Mausrad oder Scrollbalken)
+local grid = create("ScrollingFrame", {
+	Name = "List",
 	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
 	Position = UDim2.new(0, 14, 0, 120),
-	Size = UDim2.new(1, -28, 0, 212),
+	Size = UDim2.new(1, -20, 0, 212),
+	CanvasSize = UDim2.new(0, 0, 0, 0),
+	AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+	ScrollBarThickness = 4,
+	ScrollBarImageColor3 = COLORS.green,
 }, {
+	create("UIPadding", { PaddingRight = UDim.new(0, 8) }),
 	create("UIGridLayout", {
 		CellSize = UDim2.new(0.5, -5, 0, 64),
 		CellPadding = UDim2.new(0, 10, 0, 10),
@@ -737,9 +1042,11 @@ local grid = create("Frame", {
 grid.Parent = main
 
 local emoteCards = {}
+local categoryCount = {}
 for index, emote in ipairs(EMOTES) do
+	categoryCount[emote.category] = (categoryCount[emote.category] or 0) + 1
 	local tag = label({
-		Text = string.format("[%02d]", index),
+		Text = string.format("[%02d]", categoryCount[emote.category]),
 		Font = FONT_BOLD,
 		TextSize = 13,
 		TextColor3 = COLORS.green,
@@ -788,6 +1095,7 @@ for index, text in ipairs(CATEGORIES) do
 		for emoteIndex, entry in ipairs(emoteCards) do
 			entry.card.Visible = EMOTES[emoteIndex].category == selectedCategory
 		end
+		grid.CanvasPosition = Vector2.new(0, 0)
 		onStateChanged()
 	end))
 end
@@ -966,6 +1274,46 @@ end
 
 makeDraggable(titleBar, main, nil)
 makeDraggable(openButton, openButton, openMenu)
+
+---------------------------------------------------------------------
+-- PC, Handy und iPad: Groesse automatisch an den Bildschirm anpassen
+---------------------------------------------------------------------
+local menuScale = create("UIScale", { Scale = 1 })
+menuScale.Parent = main
+local bubbleScale = create("UIScale", { Scale = 1 })
+bubbleScale.Parent = openButton
+
+local function updateScale()
+	local camera = workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local viewport = camera.ViewportSize
+	local fit = math.min((viewport.Y - 40) / MENU_HEIGHT, (viewport.X * 0.6) / MENU_WIDTH, 1)
+	local scale = math.max(fit, 0.5)
+	menuScale.Scale = scale
+	bubbleScale.Scale = math.max(scale, 0.75)
+end
+updateScale()
+if workspace.CurrentCamera then
+	track(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale))
+end
+
+-- PC: rechte Shift-Taste blendet das Menue ein und aus
+track(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		if main.Visible ~= false then
+			openButton.Position = main.Position
+			main.Visible = false
+			openButton.Visible = true
+		else
+			openMenu()
+		end
+	end
+end))
 
 screenGui.Parent = guiParent
 
