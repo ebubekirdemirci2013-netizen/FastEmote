@@ -686,6 +686,61 @@ local function stopEmote()
 	onStateChanged()
 end
 
+-- Eingebaute Roblox-Animation im Charakter suchen.
+-- Gibt (Animation, Animate-Script, Fehlergrund) zurueck.
+local function findBuiltinAnimation(character, name)
+	local animate = character:FindFirstChild("Animate")
+	if not animate then
+		-- Manche Spiele benennen das Script um: eins mit passendem Inhalt suchen
+		for _, child in ipairs(character:GetChildren()) do
+			if child:IsA("LuaSourceContainer") and child:FindFirstChild(name) then
+				animate = child
+				break
+			end
+		end
+	end
+	if not animate then
+		return nil, nil, "Animate-Script fehlt"
+	end
+	local folder = animate:FindFirstChild(name)
+	if folder then
+		local animation = folder:FindFirstChildWhichIsA("Animation", true)
+		if animation then
+			return animation, animate, nil
+		end
+	end
+	return nil, animate, "'" .. name .. "' fehlt im Animate-Script"
+end
+
+-- Fuer die Fehlersuche: Inhalt des Animate-Scripts in die Konsole schreiben
+local function printDiagnosis(character, reason)
+	local names = {}
+	local animate = character:FindFirstChild("Animate")
+	if animate then
+		for _, child in ipairs(animate:GetChildren()) do
+			table.insert(names, child.Name .. " (" .. child.ClassName .. ")")
+		end
+	end
+	print("[Emote Menu] Problem: " .. reason)
+	print("[Emote Menu] Animate vorhanden: " .. tostring(animate ~= nil))
+	print("[Emote Menu] Inhalt: " .. (#names > 0 and table.concat(names, ", ") or "-"))
+end
+
+-- Animation laden: ueber den Animator, sonst ueber den Humanoid
+local function loadTrack(humanoid, animation)
+	local animator = humanoid:FindFirstChildOfClass("Animator")
+	local ok, loaded = pcall(function()
+		if animator then
+			return animator:LoadAnimation(animation)
+		end
+		return humanoid:LoadAnimation(animation)
+	end)
+	if ok then
+		return loaded
+	end
+	return nil
+end
+
 -- Fuer alle sichtbar: echte Roblox-Animation abspielen
 local function startVisible(index)
 	stopEmote()
@@ -697,36 +752,53 @@ local function startVisible(index)
 	if not humanoid then
 		return
 	end
-	local animator = humanoid:FindFirstChildOfClass("Animator")
 
 	if emote.builtin then
-		local animate = character:FindFirstChild("Animate")
-		local folder = animate and animate:FindFirstChild(emote.builtin)
-		local animation = folder and folder:FindFirstChildOfClass("Animation")
-		if not animation or not animator then
-			state.message = "> gibt es in diesem Spiel nicht_"
-			onStateChanged()
-			return
-		end
-		local ok, loaded = pcall(function()
-			return animator:LoadAnimation(animation)
-		end)
-		if not ok or not loaded then
-			state.message = "> konnte nicht geladen werden_"
-			onStateChanged()
-			return
-		end
-		loaded.Priority = Enum.AnimationPriority.Action
-		loaded.Looped = emote.loop
-		loaded:Play(0.2)
-		loaded:AdjustSpeed(SPEEDS[state.speedIndex])
-		state.track = loaded
-		state.trackStopped = loaded.Stopped:Connect(function()
-			if state.track == loaded then
-				state.track = nil
-				stopEmote()
+		local animation, animate, reason = findBuiltinAnimation(character, emote.builtin)
+		local started = false
+
+		-- Weg 1: Animation aus dem Animate-Script direkt abspielen
+		if animation then
+			local loaded = loadTrack(humanoid, animation)
+			if loaded then
+				loaded.Priority = Enum.AnimationPriority.Action
+				loaded.Looped = emote.loop
+				loaded:Play(0.2)
+				loaded:AdjustSpeed(SPEEDS[state.speedIndex])
+				state.track = loaded
+				state.trackStopped = loaded.Stopped:Connect(function()
+					if state.track == loaded then
+						state.track = nil
+						stopEmote()
+					end
+				end)
+				started = true
+			else
+				reason = "Animation konnte nicht geladen werden"
 			end
-		end)
+		end
+
+		-- Weg 2: das Animate-Script selbst bitten (wie bei /e dance)
+		if not started and animate then
+			local playEmote = animate:FindFirstChild("PlayEmote")
+			if playEmote and playEmote:IsA("BindableFunction") then
+				local ok, played = pcall(function()
+					return playEmote:Invoke(emote.builtin)
+				end)
+				if ok and played then
+					state.usedPlayEmote = true
+					started = true
+				end
+			end
+		end
+
+		if not started then
+			reason = reason or "unbekannter Fehler"
+			state.message = "> " .. reason .. "_"
+			printDiagnosis(character, reason)
+			onStateChanged()
+			return
+		end
 	else
 		local ok, played = pcall(function()
 			return humanoid:PlayEmote(emote.emoteName)
