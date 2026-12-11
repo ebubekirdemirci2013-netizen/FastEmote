@@ -8,7 +8,7 @@
 	  Zeigen, Jubeln, Lachen) und die Emotes aus deinem Avatar.
 	  Die sehen ALLE Spieler. Alles andere sieht nur man selbst,
 	  weil Roblox Gelenk-Bewegungen nicht an andere Spieler sendet.
-	- Spezial: "Umfallen" - du faellst nach hinten um und bleibst liegen,
+	- Spezial: "Umfallen" (fuer alle sichtbar) - du faellst nach hinten um und bleibst liegen,
 	  bis du laeufst, springst oder auf Stopp drueckst
 	- Unterstuetzt R6 und R15 automatisch
 	- Fuer PC, Handy und iPad: Groesse passt sich automatisch an,
@@ -212,9 +212,9 @@ local EMOTES = {
 	{
 		category = 2, name = "Luftgitarre",
 		pose = function(t)
-			-- Nur die linke Hand schlaegt die Saiten an
+			-- Nur die rechte Hand schlaegt schnell die Saiten an (wie bei einem Song)
 			return {
-				L = A(0, -rad(30), 0) * A(rad(40) + sin(t * 2 * TAU) * rad(20)),
+				R = A(0, rad(30), 0) * A(rad(40) + sin(t * 4.5 * TAU) * rad(18)),
 			}
 		end,
 	},
@@ -507,14 +507,13 @@ local EMOTES = {
 	{
 		category = 3, name = "Umfallen",
 		standUpOnMove = true,
-		pose = function(t, ctx)
-			-- In 0.45 Sekunden nach hinten umkippen, dann liegen bleiben
+		-- Der ganze Koerper wird hingelegt: das sehen ALLE Spieler.
+		-- Die ausgebreiteten Arme sieht nur man selbst.
+		physicsLie = true,
+		pose = function(t)
 			local p = math.min(t / 0.45, 1)
 			local fall = p * p
-			-- Koerpermitte landet knapp ueber dem Boden (nicht einsinken)
-			local drop = ctx.rootHeight - 0.75
 			return {
-				Root = CFrame.new(0, -drop * fall, 0) * A(rad(90) * fall),
 				R = A(rad(15) * fall, 0, rad(95) * fall),
 				L = A(rad(15) * fall, 0, -rad(95) * fall),
 				Neck = A(0, rad(30) * fall, 0),
@@ -528,12 +527,27 @@ local EMOTES = {
 	{ category = 4, id = "Alle-Tanz1", name = "Tanz 1", builtin = "dance", loop = true },
 	{ category = 4, id = "Alle-Tanz2", name = "Tanz 2", builtin = "dance2", loop = true },
 	{ category = 4, id = "Alle-Tanz3", name = "Tanz 3", builtin = "dance3", loop = true },
-	{ category = 4, id = "Alle-Winken", name = "Winken", builtin = "wave", loop = false },
-	{ category = 4, id = "Alle-Zeigen", name = "Zeigen", builtin = "point", loop = false },
-	{ category = 4, id = "Alle-Jubeln", name = "Jubeln", builtin = "cheer", loop = false },
-	{ category = 4, id = "Alle-Lachen", name = "Lachen", builtin = "laugh", loop = false },
+	{ category = 4, id = "Alle-Winken", name = "Winken", builtin = "wave", loop = true },
+	{ category = 4, id = "Alle-Zeigen", name = "Zeigen", builtin = "point", loop = true },
+	{ category = 4, id = "Alle-Jubeln", name = "Jubeln", builtin = "cheer", loop = true },
+	{ category = 4, id = "Alle-Lachen", name = "Lachen", builtin = "laugh", loop = true },
 	-- Dazu kommen automatisch die Emotes aus deinem eigenen Avatar (R15)
 }
+
+-- "Umfallen" auch im Reiter FUER ALLE anzeigen
+for _, emote in ipairs(EMOTES) do
+	if emote.physicsLie then
+		table.insert(EMOTES, {
+			category = 4,
+			id = "Alle-Umfallen",
+			name = emote.name,
+			physicsLie = true,
+			standUpOnMove = true,
+			pose = emote.pose,
+		})
+		break
+	end
+end
 
 local CATEGORIES = { "EMOTES", "TÄNZE", "SPEZIAL", "FÜR ALLE" }
 local VISIBLE_CATEGORY = 4
@@ -634,6 +648,11 @@ local state = {
 	track = nil,  -- laufende Roblox-Animation (fuer alle sichtbar)
 	trackStopped = nil,
 	usedPlayEmote = false,
+	replay = nil,
+	emoteTrack = nil,   -- Track, den das Animate-Script zurueckgibt
+	needReplay = false,
+	lastReplay = 0,
+	lie = nil,          -- Daten zum Hinlegen (Umfallen)
 	message = nil,
 }
 
@@ -671,9 +690,33 @@ local function stopEmote()
 			playing:Stop(0.2)
 		end)
 	end
+	if state.emoteTrack then
+		local playing = state.emoteTrack
+		state.emoteTrack = nil
+		pcall(function()
+			playing:Stop(0.2)
+		end)
+	end
 	if state.usedPlayEmote then
 		state.usedPlayEmote = false
 		pcall(stopActionTracks)
+	end
+	state.needReplay = false
+	state.replay = nil
+	if state.lie then
+		-- Wieder aufstehen
+		local lie = state.lie
+		state.lie = nil
+		pcall(function()
+			lie.humanoid.PlatformStand = false
+			if lie.root.Parent then
+				local position = lie.root.Position
+				lie.root.CFrame = CFrame.new(Vector3.new(position.X, lie.standY, position.Z)) * lie.facing
+				lie.root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+				lie.root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+			end
+			lie.humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+		end)
 	end
 	for motor, c0 in pairs(state.saved) do
 		if motor.Parent then
@@ -766,10 +809,10 @@ local function startVisible(index)
 				loaded:Play(0.2)
 				loaded:AdjustSpeed(SPEEDS[state.speedIndex])
 				state.track = loaded
+				-- Falls das Spiel die Animation stoppt: neu starten
 				state.trackStopped = loaded.Stopped:Connect(function()
 					if state.track == loaded then
-						state.track = nil
-						stopEmote()
+						state.needReplay = true
 					end
 				end)
 				started = true
@@ -782,11 +825,22 @@ local function startVisible(index)
 		if not started and animate then
 			local playEmote = animate:FindFirstChild("PlayEmote")
 			if playEmote and playEmote:IsA("BindableFunction") then
-				local ok, played = pcall(function()
+				local ok, played, emoteTrack = pcall(function()
 					return playEmote:Invoke(emote.builtin)
 				end)
 				if ok and played then
 					state.usedPlayEmote = true
+					state.replay = function()
+						local okAgain, playedAgain, trackAgain = pcall(function()
+							return playEmote:Invoke(emote.builtin)
+						end)
+						if okAgain and playedAgain and typeof(trackAgain) == "Instance" then
+							state.emoteTrack = trackAgain
+						end
+					end
+					if typeof(emoteTrack) == "Instance" then
+						state.emoteTrack = emoteTrack
+					end
 					started = true
 				end
 			end
@@ -809,27 +863,59 @@ local function startVisible(index)
 			return
 		end
 		state.usedPlayEmote = true
+		state.replay = function()
+			pcall(function()
+				humanoid:PlayEmote(emote.emoteName)
+			end)
+		end
 	end
 
 	state.emoteIndex = index
 	state.realTime = 0
 	state.moveTime = 0
 
-	-- Wie bei /e in Roblox: Laufen oder Springen beendet den Emote
+	state.lastReplay = 0
+
+	-- Dauerschleife: laeuft, bis man STOPP drueckt oder die Karte nochmal antippt
 	state.connection = RunService.Stepped:Connect(function(_, deltaTime)
 		if player.Character ~= character or humanoid.Health <= 0 then
 			stopEmote()
 			return
 		end
 		state.realTime = state.realTime + deltaTime
-		if state.realTime > 0.3 then
-			if humanoid.MoveDirection.Magnitude > 0.5 then
-				state.moveTime = state.moveTime + deltaTime
+		if state.realTime - state.lastReplay < 0.5 then
+			return
+		end
+
+		-- Eigene Animation wurde gestoppt: neu starten
+		if state.track and state.needReplay then
+			state.needReplay = false
+			state.lastReplay = state.realTime
+			pcall(function()
+				state.track:Play(0.2)
+				state.track:AdjustSpeed(SPEEDS[state.speedIndex])
+			end)
+		end
+
+		-- Emote ueber das Animate-Script ist zu Ende: nochmal abspielen
+		if state.usedPlayEmote and state.replay then
+			local stillPlaying
+			if state.emoteTrack then
+				stillPlaying = state.emoteTrack.IsPlaying
 			else
-				state.moveTime = 0
+				stillPlaying = false
+				local animator = humanoid:FindFirstChildOfClass("Animator")
+				if animator then
+					for _, playing in ipairs(animator:GetPlayingAnimationTracks()) do
+						if playing.Priority == Enum.AnimationPriority.Action then
+							stillPlaying = true
+						end
+					end
+				end
 			end
-			if state.moveTime > 0.15 or humanoid.Jump then
-				stopEmote()
+			if not stillPlaying then
+				state.lastReplay = state.realTime
+				state.replay()
 			end
 		end
 	end)
@@ -838,7 +924,7 @@ local function startVisible(index)
 end
 
 local function startEmote(index)
-	if EMOTES[index].category == VISIBLE_CATEGORY then
+	if EMOTES[index].builtin or EMOTES[index].emoteName then
 		startVisible(index)
 		return
 	end
@@ -876,6 +962,29 @@ local function startEmote(index)
 	local emote = EMOTES[index]
 	local ctx = { rootHeight = joints.rootHeight, hasElbows = joints.hasElbows }
 
+	-- Umfallen: den ganzen Koerper hinlegen. Die Position der eigenen Figur
+	-- schickt Roblox an alle Spieler, deshalb sehen es alle.
+	local lieStart, lieEnd
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if emote.physicsLie and rootPart then
+		local look = rootPart.CFrame.LookVector
+		local facing = CFrame.Angles(0, math.atan2(-look.X, -look.Z), 0)
+		local params = RaycastParams.new()
+		params.FilterDescendantsInstances = { character }
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local hit = workspace:Raycast(rootPart.Position, Vector3.new(0, -50, 0), params)
+		local floorY = hit and hit.Position.Y or (rootPart.Position.Y - joints.rootHeight)
+		lieStart = rootPart.Position
+		lieEnd = Vector3.new(lieStart.X, floorY + 0.55, lieStart.Z)
+		state.lie = {
+			humanoid = joints.humanoid,
+			root = rootPart,
+			facing = facing,
+			standY = floorY + joints.rootHeight,
+		}
+		joints.humanoid.PlatformStand = true
+	end
+
 	-- Stepped laeuft NACH dem Animator: Hier ueberschreiben wir die
 	-- Standard-Animation der benutzten Gelenke und drehen deren C0.
 	state.connection = RunService.Stepped:Connect(function(_, deltaTime)
@@ -899,6 +1008,16 @@ local function startEmote(index)
 				stopEmote()
 				return
 			end
+		end
+
+		if state.lie then
+			local p = math.min(state.realTime / 0.45, 1)
+			local fall = p * p
+			local lie = state.lie
+			lie.humanoid.PlatformStand = true
+			lie.root.CFrame = CFrame.new(lieStart:Lerp(lieEnd, fall)) * lie.facing * CFrame.Angles(rad(90) * fall, 0, 0)
+			lie.root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+			lie.root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
 		end
 
 		local pose = emote.pose(state.elapsed, ctx)
@@ -1493,7 +1612,7 @@ onStateChanged = function()
 	elseif state.message then
 		status.Text = state.message
 		status.TextColor3 = COLORS.red
-	elseif selectedCategory == VISIBLE_CATEGORY then
+	elseif selectedCategory == VISIBLE_CATEGORY or selectedCategory == 3 then
 		status.Text = "> diese sehen ALLE Spieler_"
 		status.TextColor3 = COLORS.green
 	else
