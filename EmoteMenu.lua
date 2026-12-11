@@ -508,15 +508,15 @@ local EMOTES = {
 		category = 3, name = "Umfallen",
 		standUpOnMove = true,
 		-- Der ganze Koerper wird hingelegt: das sehen ALLE Spieler.
-		-- Die ausgebreiteten Arme sieht nur man selbst.
+		-- Arme am Koerper, Beine gerade, nichts wackelt.
 		physicsLie = true,
-		pose = function(t)
-			local p = math.min(t / 0.45, 1)
-			local fall = p * p
+		pose = function()
 			return {
-				R = A(rad(15) * fall, 0, rad(95) * fall),
-				L = A(rad(15) * fall, 0, -rad(95) * fall),
-				Neck = A(0, rad(30) * fall, 0),
+				R = A(0, 0, 0),
+				L = A(0, 0, 0),
+				RH = A(0, 0, 0),
+				LH = A(0, 0, 0),
+				Neck = A(0, 0, 0),
 			}
 		end,
 	},
@@ -725,6 +725,11 @@ local function stopEmote()
 			end
 			lie.humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end)
+		if lie.animate then
+			pcall(function()
+				lie.animate.Disabled = false
+			end)
+		end
 	end
 	for motor, c0 in pairs(state.saved) do
 		if motor.Parent then
@@ -1008,6 +1013,15 @@ local function startEmote(index)
 			standY = floorY + joints.rootHeight,
 		}
 		joints.humanoid.PlatformStand = true
+		-- Lauf-/Fall-Animation von Roblox anhalten, damit die Beine still
+		-- liegen. Das Anhalten sehen alle Spieler.
+		local animate = character:FindFirstChild("Animate")
+		if animate and animate:IsA("LocalScript") and not animate.Disabled then
+			pcall(function()
+				animate.Disabled = true
+				state.lie.animate = animate
+			end)
+		end
 	end
 
 	-- Stepped laeuft NACH dem Animator: Hier ueberschreiben wir die
@@ -1043,6 +1057,15 @@ local function startEmote(index)
 			lie.root.CFrame = CFrame.new(lieStart:Lerp(lieEnd, fall)) * lie.facing * CFrame.Angles(rad(90) * fall, 0, 0)
 			lie.root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
 			lie.root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+			-- Alle laufenden Animationen anhalten (Beine wackeln nicht)
+			local animator = lie.humanoid:FindFirstChildOfClass("Animator")
+			if animator then
+				pcall(function()
+					for _, playing in ipairs(animator:GetPlayingAnimationTracks()) do
+						playing:Stop(0.1)
+					end
+				end)
+			end
 		end
 
 		local pose = emote.pose(state.elapsed, ctx)
